@@ -22,6 +22,7 @@ mkdir -p "$res/licenses" "$app/Contents/MacOS" "$stage/AppIcon.iconset"
 cp "$CARGO_TARGET_DIR/release/markall-macos" "$app/Contents/MacOS/"
 cp "$CARGO_TARGET_DIR/package/$name.crate" "$stage/"
 cp Rust/{LICENSE,NOTICE,README.md} "$res/"
+"$app/Contents/MacOS/markall-macos" --examples "$res/Examples"
 cp App/macOS/Assets.xcassets/AppIcon.appiconset/*.png "$stage/AppIcon.iconset/"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$res/AppIcon.icns"
 .venv/bin/python -B - "$stage" "$version" <<'PYMETA'
@@ -57,7 +58,8 @@ codesign --verify --strict "$app"
   mkdir -p cli/bin
   cp "MarkAll Rust.app/Contents/MacOS/markall-macos" cli/bin/
   cp -R "MarkAll Rust.app/Contents/Resources/"{LICENSE,NOTICE,licenses} cli/
-  COPYFILE_DISABLE=1 tar -czf "$name-arm64.tar.gz" -C cli bin LICENSE NOTICE licenses
+  cp -R "$res/Examples" cli/
+  COPYFILE_DISABLE=1 tar -czf "$name-arm64.tar.gz" -C cli bin LICENSE NOTICE licenses Examples
   shasum -a 256 "$name.crate" "$name-arm64.zip" "$name-arm64.tar.gz" > "$name-SHA256SUMS.txt"
 )
 out="$PWD/local_dist/MarkAll Rust.app"

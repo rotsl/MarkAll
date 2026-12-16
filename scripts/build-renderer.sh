@@ -37,4 +37,5 @@ cp -R "$RENDERER/styles" "$RESOURCES/styles"
 cp "$ROOT/LICENSES/CC-BY-SA-3.0.txt" "$RESOURCES/LICENSES/"
 cp "$ROOT/LICENSES/Apache-2.0.txt" "$ROOT/LICENSES/MIT.txt" "$RESOURCES/LICENSES/"
 
+bash "$ROOT/scripts/stage-examples.sh" "$RESOURCES/Examples"
 echo "Done."

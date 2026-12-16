@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+00 Start here.ma
+01 Symbolic equations.ma
+02 Live model.ma
+03 Macros.ma
+04 Research planning.ma
+05 Data tables.ma
+06 Diagrams.ma
+07 Files and links.ma
+08 Citations apa.ma
+08 Citations chicago.ma
+08 Citations custom.csl.ma
+08 Citations ieee.ma
+08 Citations mla.ma
+08 Citations nature.ma
+09 Software release.ma
+Plot bar.ma
+Plot box.ma
+Plot confusion-matrix.ma
+Plot contour.ma
+Plot correlation.ma
+Plot density.ma
+Plot ecdf.ma
+Plot function.ma
+Plot heatmap.ma
+Plot histogram.ma
+Plot learning-curve.ma
+Plot line.ma
+Plot parametric.ma
+Plot polar.ma
+Plot precision-recall.ma
+Plot regression.ma
+Plot residual.ma
+Plot roc.ma
+Plot scatter.ma
+Template article.ma
+Template book-chapter.ma
+Template lab-report.ma
+Template project-proposal.ma
+Template scientific-poster.ma
+Template technical-report.ma
+Template thesis-chapter.ma
+assets/pipeline.svg
+assets/sample.mp4
+assets/tone.m4a
+custom.csl
+experimental-research.ma
+project-plan.mw
+references.bib

@@ -1,0 +1,17 @@
+<!-- SPDX-FileCopyrightText: 2026 Rohan R -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="132" viewBox="0 0 720 132" role="img">
+  <title>Study workflow from measurement through validation</title>
+  <rect width="720" height="132" rx="18" fill="#edf5f0"/>
+  <path d="M200 66H258M245 55L258 66L245 77M455 66H513M500 55L513 66L500 77" stroke="#11644c" stroke-width="4" fill="none"/>
+  <g fill="#104e40">
+    <rect x="20" y="28" width="170" height="76" rx="10"/>
+    <rect x="275" y="28" width="170" height="76" rx="10"/>
+    <rect x="530" y="28" width="170" height="76" rx="10"/>
+  </g>
+  <g fill="#ffffff" font-family="Helvetica" font-size="23" text-anchor="middle">
+    <text x="105" y="74">Measure</text>
+    <text x="360" y="74">Fit model</text>
+    <text x="615" y="74">Validate</text>
+  </g>
+</svg>

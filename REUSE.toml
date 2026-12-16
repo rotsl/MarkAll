@@ -130,7 +130,13 @@ SPDX-FileCopyrightText = ["2026 Rohan R", "2013-2020 Khan Academy and other cont
 SPDX-License-Identifier = "Apache-2.0 AND MIT"
 
 [[annotations]]
-path = ["Rust/Cargo.lock", "Rust/LICENSE"]
+path = ["Rust/Cargo.lock", "Rust/LICENSE", ".github/FUNDING.yml"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["Examples/assets/*.mp4", "Examples/assets/*.m4a"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Rohan R"
 SPDX-License-Identifier = "Apache-2.0"

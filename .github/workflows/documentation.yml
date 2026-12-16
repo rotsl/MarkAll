@@ -8,11 +8,15 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'Examples/**'
+      - 'scripts/stage-examples.sh'
       - 'zensical.toml'
       - '.github/workflows/documentation.yml'
   pull_request:
     paths:
       - 'docs/**'
+      - 'Examples/**'
+      - 'scripts/stage-examples.sh'
       - 'zensical.toml'
       - '.github/workflows/documentation.yml'
   workflow_dispatch:
@@ -52,6 +56,8 @@ jobs:
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Build documentation
         run: zensical build --strict --clean
+      - name: Package the public examples
+        run: bash scripts/stage-examples.sh build/downloads/MarkAll-Examples.zip
       - name: Find latest successful release artifacts
         id: releases
         uses: actions/github-script@v7

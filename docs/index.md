@@ -24,6 +24,16 @@ On an M-series Mac, try **MarkAll Rust** for split-view writing and live
 function plots. Choose **Example** to explore a decay curve with a slider.
 See the [Cargo instructions and Homebrew packages](installation/macos.md#rust-and-homebrew-for-apple-silicon).
 
+## Example workspace
+
+[Download the MarkAll examples](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-Examples.zip)
+and unzip the folder. Open it as a workspace and choose `00 Start here.ma`.
+Try the live decay model, compare citation styles or explore the plot gallery.
+Keep the assets, bibliography and citation style alongside the documents.
+
+In the Mac, iPhone and iPad apps, choose **Workspace Files → Copy Examples**
+to save an editable copy in a folder you choose.
+
 ## Where to start
 
 - New to MarkAll? Read the [getting started guide](getting-started.md).

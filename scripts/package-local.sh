@@ -28,6 +28,7 @@ for app in "$sim" "$device" "$mac/Contents/Resources"; do
   test -s "$app/Renderer/dist/workspace.js"
   test -s "$app/Renderer/styles/apa.csl"
   test -s "$app/Renderer/Templates/article.ma"
+  test -s "$app/Renderer/Examples/00 Start here.ma"
 done
 mkdir "$work/mac" "$work/Payload"
 ditto "$mac" "$work/mac/MarkAll.app"

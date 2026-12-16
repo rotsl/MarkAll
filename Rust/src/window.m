@@ -174,7 +174,7 @@ static NSImage *chart(NSDictionary *plot, CGFloat w) {
     NSMenu *menu=[NSMenu new];
     for(NSArray *group in @[
         @[@"MarkAll",@[@"About MarkAll",@"orderFrontStandardAboutPanel:",@""],@[@"Fund Me",@"fund:",@""],@[@"Quit MarkAll",@"terminate:",@"q"]],
-        @[@"File",@[@"New",@"newFile:",@"n"],@[@"Open…",@"open:",@"o"],@[@"Open workspace…",@"folderPicker:",@"O"],@[@"Save",@"save:",@"s"],@[@"Save As…",@"saveAs:",@"S"],@[@"Print Preview…",@"printPreview:",@"p"],@[@"Close",@"performClose:",@"w"]],
+        @[@"File",@[@"New",@"newFile:",@"n"],@[@"Open…",@"open:",@"o"],@[@"Open workspace…",@"folderPicker:",@"O"],@[@"Copy Examples…",@"copyExamples:",@""],@[@"Save",@"save:",@"s"],@[@"Save As…",@"saveAs:",@"S"],@[@"Print Preview…",@"printPreview:",@"p"],@[@"Close",@"performClose:",@"w"]],
         @[@"Edit",@[@"Undo",@"undo:",@"z"],@[@"Redo",@"redo:",@"Z"],@[@"Cut",@"cut:",@"x"],@[@"Copy",@"copy:",@"c"],@[@"Paste",@"paste:",@"v"],@[@"Select All",@"selectAll:",@"a"],@[@"Find and Replace",@"find:",@"f"]]
     ]){
         NSMenuItem *item=[menu addItemWithTitle:group[0] action:NULL keyEquivalent:@""];
@@ -345,6 +345,25 @@ static NSImage *chart(NSDictionary *plot, CGFloat w) {
     if(index<0 || index>=self.filtered.count) return;
     NSURL *target=[self.folder URLByAppendingPathComponent:self.filtered[index]].URLByResolvingSymlinksInPath;
     if([target.path hasPrefix:[self.folder.path stringByAppendingString:@"/"]]) [self read:target];
+}
+- (void)copyExamples:(id)sender {
+    NSOpenPanel *panel=NSOpenPanel.openPanel;
+    panel.canChooseFiles=NO;
+    panel.canChooseDirectories=YES;
+    panel.prompt=@"Copy Examples";
+    if(panel.runModal!=NSModalResponseOK)return;
+    NSURL *folder=[panel.URL URLByAppendingPathComponent:@"MarkAll Examples" isDirectory:YES];
+    NSDictionary *result=request(@{@"copyExamples":folder.path});
+    if([result[@"ok"] boolValue]){
+        self.search.stringValue=@"";
+        [self scanFolder:folder];
+        [self read:[folder URLByAppendingPathComponent:@"00 Start here.ma"]];
+    }else{
+        NSAlert *alert=[NSAlert new];
+        alert.messageText=@"Could not create MarkAll Examples";
+        alert.informativeText=result[@"error"]?:@"Choose a writable folder.";
+        [alert runModal];
+    }
 }
 - (void)folderPicker:(id)sender {
     NSOpenPanel *panel=NSOpenPanel.openPanel;

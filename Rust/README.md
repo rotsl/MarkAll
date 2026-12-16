@@ -16,6 +16,10 @@ markall-macos ~/Research
 markall-macos ~/Research/decay.ma
 ```
 
+Choose **File → Copy Examples** to save the example workspace, or run
+`markall-macos --examples "MarkAll Examples"` from Terminal. Choose a new
+folder name to keep existing edits safe. Start with `00 Start here.ma`.
+
 Use **Example** to try the decay model. Move the slider and watch the
 half-life and curve change. The preview updates on the same page.
 A line containing `<!-- pagebreak -->` starts a new scope. Sliders leave

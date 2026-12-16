@@ -10,7 +10,7 @@ license = "Apache-2.0"
 description = "Local split-view writing and interactive plots for Apple silicon Macs"
 repository = "https://github.com/rotsl/MarkAll"
 keywords = ["markdown", "macos", "editor", "plotting"]
-include = ["src/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "NOTICE"]
+include = ["src/**", "Examples/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "NOTICE"]
 
 [dependencies]
 exmex = "0.22"

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 markall: 1.0
 title: Experimental Research
-author: Rohan R
+author: Research team
 bibliography: references.bib
 tags: [physics, decay]
 ---
@@ -23,7 +23,7 @@ where $N_0$ is the initial count and $\lambda$ is the decay constant.
 
 ## Related research
 
-See [[Literature Review]] and [[Experimental Results]].
+See [[08 Citations apa]] and [[05 Data tables]].
 
 ## Schedule
 
@@ -55,4 +55,4 @@ flowchart LR
 
 ## References
 
-The method follows @smith2020.
+For a classification example, see @breiman2001.

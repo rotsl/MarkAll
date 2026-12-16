@@ -30,12 +30,28 @@ struct WorkspaceFiles: View {
     @ObservedObject var store: WorkspaceStore
     let select: (URL) -> Void
     @State private var choosing = false
+    @State private var copying = false
     @State private var nodes: [WorkspaceFile] = []
     @State private var error: String?
 
     var body: some View {
         VStack(alignment:.leading) {
             Button("Open Workspace…",systemImage:"folder.badge.plus") { choosing = true }.padding(8)
+            Button("Copy Examples…", systemImage:"doc.on.doc") { copying = true }
+                .padding(.horizontal,8)
+                .fileImporter(isPresented:$copying, allowedContentTypes:[.folder]) { result in
+                    do {
+                        let parent = try result.get()
+                        let access = parent.startAccessingSecurityScopedResource()
+                        defer { if access { parent.stopAccessingSecurityScopedResource() } }
+                        guard let source = Bundle.main.resourceURL?.appendingPathComponent("Renderer/Examples")
+                        else { throw CocoaError(.fileNoSuchFile) }
+                        let destination = parent.appendingPathComponent("MarkAll Examples", isDirectory:true)
+                        try FileManager.default.copyItem(at:source,to:destination)
+                        store.open(parent)
+                        error = nil
+                    } catch { self.error = error.localizedDescription }
+                }
             if let root=store.rootURL {
                 Text(root.lastPathComponent).font(.headline).padding(.horizontal,8)
                 List(nodes,children:\.children) { item in

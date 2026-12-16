@@ -47,7 +47,24 @@ fn catalog(root: &Path, dir: &Path, files: &mut Vec<String>) {
     }
 }
 
+const EXAMPLES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/examples.rs"));
+
+fn copy_examples(directory: &Path) -> std::io::Result<()> {
+    fs::create_dir(directory)?;
+    fs::create_dir(directory.join("assets"))?;
+    for (name, bytes) in EXAMPLES {
+        fs::write(directory.join(name), bytes)?;
+    }
+    Ok(())
+}
+
 fn handle(request: Value) -> Value {
+    if let Some(path) = request["copyExamples"].as_str() {
+        return match copy_examples(Path::new(path)) {
+            Ok(()) => json!({"ok":true}),
+            Err(e) => json!({"error":e.to_string()}),
+        };
+    }
     if let Some(dir) = request["folder"].as_str() {
         let mut files = Vec::new();
         catalog(Path::new(dir), Path::new(dir), &mut files);
@@ -90,7 +107,19 @@ fn main() -> ExitCode {
     let arg = std::env::args().nth(1).unwrap_or_default();
     match arg.as_str() {
         "--version" | "-V" => println!("markall-macos {}", env!("CARGO_PKG_VERSION")),
-        "--help" | "-h" => println!("markall-macos [FILE | FOLDER | --inspect FILE | --version]"),
+        "--help" | "-h" => println!(
+            "markall-macos [FILE | FOLDER | --inspect FILE | --examples NEW_DIRECTORY | --version]"
+        ),
+        "--examples" => {
+            let Some(path) = std::env::args_os().nth(2) else {
+                eprintln!("Specify a new directory for the examples.");
+                return ExitCode::FAILURE;
+            };
+            if let Err(e) = copy_examples(Path::new(&path)) {
+                eprintln!("Cannot copy examples: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
         "--inspect" => {
             let path = std::env::args().nth(2).unwrap_or_default();
             match fs::read_to_string(&path) {
@@ -113,6 +142,20 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn examples_never_replace_existing_files() {
+        let dir = std::env::temp_dir().join(format!("markall-examples-{}", std::process::id()));
+        copy_examples(&dir).unwrap();
+        assert!(dir.join("00 Start here.ma").is_file());
+        assert!(dir.join("assets/pipeline.svg").is_file());
+        fs::write(dir.join("00 Start here.ma"), "edited").unwrap();
+        assert!(copy_examples(&dir).is_err());
+        assert_eq!(
+            fs::read_to_string(dir.join("00 Start here.ma")).unwrap(),
+            "edited"
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn catalog_skips_links_and_hidden_files() {
         let dir = std::env::temp_dir().join(format!("markall-test-{}", std::process::id()));

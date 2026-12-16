@@ -47,6 +47,13 @@ for the same editor.
 
 Use the Swift app for citations, diagrams, media and the full set of export formats.
 
+## Example workspace
+
+Open [the examples](Examples/00%20Start%20here.ma) or choose **Workspace Files → Copy Examples**
+in the Swift app. In MarkAll Rust, choose **File → Copy Examples** or run
+`markall-macos --examples "MarkAll Examples"`. Open `00 Start here.ma`
+in the new folder. Keep the media, bibliography and citation style together.
+
 ## Working with documents
 
 - Choose Calendar to see dated events by month, week or day.
