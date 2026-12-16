@@ -1,0 +1,59 @@
+<!--
+SPDX-FileCopyrightText: 2026 Rohan R
+SPDX-License-Identifier: Apache-2.0
+-->
+
+<img src="assets/MarkAllLogo.png" width="64" alt="">
+
+# MarkAll
+
+> Everything in plain text.
+
+MarkAll edits plain text on macOS, iPadOS and iOS. Open a Markdown file,
+a MarkAll document or a Markwhen schedule. Split view opens with your source
+beside the preview. You can tick off a task or move a dated event in the
+preview and see the change in the text.
+
+The app renders equations, plots and Mermaid diagrams offline. To share a
+document, export a PDF or HTML file. To send the source and local media
+together, choose a portable package.
+
+## Rust and Homebrew for Apple silicon
+
+On an M-series Mac, try **MarkAll Rust** for split-view writing and live
+function plots. Choose **Example** to explore a decay curve with a slider.
+See the [Cargo instructions and Homebrew packages](installation/macos.md#rust-and-homebrew-for-apple-silicon).
+
+## Where to start
+
+- New to MarkAll? Read the [getting started guide](getting-started.md).
+- Want the file format? See the [MarkAll syntax reference](reference/markall-syntax.md).
+- Exploring timeline syntax and scheduling? Start with the
+  [timeline guide](timelines/timeline-guide.md).
+- Using graph analysis? See the
+  [knowledge graph guide](graph/knowledge-graph-guide.md).
+- Converting academic documents? See [academic writing](publishing/academic-writing.md)
+  and [PDF compilation](publishing/pdf-compilation.md) for current limitations.
+
+## Downloads
+
+Download the [macOS DMG](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-macOS.dmg)
+or [iPhone/iPad IPA](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.ipa)
+directly from this site. Both packages are unsigned and must be signed with
+your own Apple Developer credentials before installation. See the
+[macOS signing guide](installation/macos-signing.md) and
+[iOS signing guide](installation/ios-signing.md).
+
+## Privacy and security
+
+MarkAll is local-first. It does not include telemetry, analytics, tracking,
+advertising, mandatory accounts, cloud APIs, remote rendering, remote fonts,
+CDN dependencies, background network requests, automatic document uploads, or
+external crash-reporting services. All runtime resources are bundled locally.
+See the [privacy guide](privacy.md) and the [security guide](security.md) for
+details.
+
+## Licence
+
+Copyright 2026 Rohan R. Licensed under the Apache License, Version 2.0. See
+the [licence page](licence.md) and [third-party acknowledgements](third-party.md).

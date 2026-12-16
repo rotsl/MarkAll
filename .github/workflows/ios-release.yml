@@ -1,0 +1,153 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release iOS and iPadOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.1.0)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as a prerelease'
+        required: false
+        default: false
+        type: boolean
+      publish_release:
+        description: 'Create a GitHub Release (otherwise upload artefacts only)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultObjectFormat
+  GIT_CONFIG_VALUE_0: sha256
+
+jobs:
+  build:
+    name: Build and package unsigned iOS application
+    runs-on: macos-26
+    env:
+      MARKALL_VERSION: ${{ github.event.inputs.version }}
+    steps:
+      - name: Validate version input
+        run: |
+          if ! echo "$MARKALL_VERSION" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?$' >/dev/null; then
+            echo "::error::Invalid version: $MARKALL_VERSION"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - name: Build and stage the shared renderer
+        run: bash scripts/build-renderer.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: App
+        run: xcodegen generate
+      - name: Check runner Xcode
+        run: xcodebuild -version
+      - name: Build the iOS app for physical device (release, unsigned)
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-iOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            -archivePath build/MarkAll.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY='' \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS='' \
+            archive
+      - name: Validate application bundle metadata
+        run: |
+          APP_PATH="build/MarkAll.xcarchive/Products/Applications/MarkAll.app"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP_PATH/Info.plist" | grep -Fx AppIcon
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconName" "$APP_PATH/Info.plist" | grep -Fx AppIcon
+          test -f "$APP_PATH/Assets.car"
+      - name: Validate executable architecture
+        run: |
+          APP_PATH="build/MarkAll.xcarchive/Products/Applications/MarkAll.app"
+          lipo -archs "$APP_PATH/MarkAll"
+          lipo -archs "$APP_PATH/MarkAll" | grep arm64 >/dev/null || (echo "::error::Missing arm64 slice"; exit 1)
+      - name: Verify required resources and entitlements
+        run: |
+          APP_PATH="build/MarkAll.xcarchive/Products/Applications/MarkAll.app"
+          if [ ! -f "$APP_PATH/Info.plist" ]; then
+            echo "::error::Missing Info.plist"
+            exit 1
+          fi
+          test -f "$APP_PATH/Renderer/renderer.html"
+          test -f "$APP_PATH/Renderer/dist/browser-bridge.js"
+          test -f "$APP_PATH/Renderer/dist/workspace.js"
+          test -f "$APP_PATH/Renderer/styles/apa.csl"
+          test -f "$APP_PATH/Renderer/dist/webview.js"
+          test -f "$APP_PATH/Renderer/vendor/mathjax-tex-svg.js"
+          test -f "$APP_PATH/Renderer/vendor/mermaid.min.js"
+          echo "Bundle contents:"
+          ls -la "$APP_PATH"
+      - name: Build unsigned IPA from the device application bundle
+        run: |
+          APP_PATH="build/MarkAll.xcarchive/Products/Applications/MarkAll.app"
+          STAGE="ipa-stage"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP_PATH" "$STAGE/Payload/MarkAll.app"
+          cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$STAGE/"
+          cd "$STAGE"
+          zip -r "../MarkAll-${MARKALL_VERSION}-iOS-unsigned.ipa" Payload LICENSE NOTICE THIRD_PARTY_NOTICES.md
+      - name: Validate IPA contents
+        run: |
+          unzip -l "MarkAll-${MARKALL_VERSION}-iOS-unsigned.ipa"
+          unzip -p "MarkAll-${MARKALL_VERSION}-iOS-unsigned.ipa" Payload/MarkAll.app/Info.plist | head -c 200
+      - name: Archive the xcarchive
+        run: |
+          cd build
+          zip -r "../MarkAll-${MARKALL_VERSION}-iOS-unsigned.xcarchive.zip" MarkAll.xcarchive
+      - name: Generate SHA-256 checksums
+        run: |
+          shasum -a 256 "MarkAll-${MARKALL_VERSION}-iOS-unsigned.ipa" \
+                    "MarkAll-${MARKALL_VERSION}-iOS-unsigned.xcarchive.zip" \
+            > "MarkAll-${MARKALL_VERSION}-iOS-SHA256SUMS.txt"
+          cat "MarkAll-${MARKALL_VERSION}-iOS-SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MarkAll-${{ env.MARKALL_VERSION }}-iOS
+          path: |
+            MarkAll-${{ env.MARKALL_VERSION }}-iOS-unsigned.ipa
+            MarkAll-${{ env.MARKALL_VERSION }}-iOS-unsigned.xcarchive.zip
+            MarkAll-${{ env.MARKALL_VERSION }}-iOS-SHA256SUMS.txt
+      - name: Create GitHub Release
+        if: ${{ github.event.inputs.publish_release == 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.MARKALL_VERSION }}-ios
+          name: MarkAll ${{ env.MARKALL_VERSION }} (iOS and iPadOS)
+          prerelease: ${{ github.event.inputs.prerelease }}
+          files: |
+            MarkAll-${{ env.MARKALL_VERSION }}-iOS-unsigned.ipa
+            MarkAll-${{ env.MARKALL_VERSION }}-iOS-unsigned.xcarchive.zip
+            MarkAll-${{ env.MARKALL_VERSION }}-iOS-SHA256SUMS.txt
+          body: |
+            # MarkAll ${{ env.MARKALL_VERSION }} for iOS and iPadOS
+
+            This is an **unsigned** iOS application bundle. It cannot be
+            installed directly on an ordinary iPhone or iPad. To install it,
+            you must sign it with your own Apple Developer credentials and
+            provisioning profile using Xcode. See the
+            [iOS user-controlled signing guide](https://rotsl.automatorpi.uk/MarkAll/installation/ios-signing/).
+
+            Verify the checksums in `MarkAll-${{ env.MARKALL_VERSION }}-iOS-SHA256SUMS.txt`.

@@ -1,0 +1,330 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+name: Verify Apple platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Verification scope'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - macos-only
+          - ios-only
+  pull_request:
+    paths:
+      - 'App/**'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'Renderer/**'
+      - 'Resources/**'
+      - 'scripts/build-renderer.sh'
+      - 'Package.swift'
+      - 'App/project.yml'
+      - '.github/workflows/verify-apple.yml'
+
+permissions:
+  contents: read
+
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultObjectFormat
+  GIT_CONFIG_VALUE_0: sha256
+
+jobs:
+  macos-verify:
+    name: macOS verification
+    if: ${{ github.event.inputs.scope != 'ios-only' }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+
+      # --- Diagnostic reporting (real environment, not hardcoded) ---
+      - name: Report runner environment
+        run: |
+          echo "=== Operating system ==="
+          sw_vers
+          echo "=== Architecture ==="
+          uname -m
+          echo "=== Active developer directory ==="
+          xcode-select -p
+          echo "=== Xcode version ==="
+          xcodebuild -version
+          echo "=== Swift compiler version ==="
+          swift --version
+          echo "=== Available SDKs ==="
+          xcodebuild -showsdks
+          echo "=== Selected deployment targets ==="
+          echo "macOS deployment target: 14.0 (from App/project.yml)"
+          echo "=== Application schemes ==="
+          xcodebuild -list -project App/MarkAll.xcodeproj 2>/dev/null || echo "(project not generated yet; will generate below)"
+
+      # --- Dependency preparation ---
+      - name: Build and stage the shared renderer
+        run: bash scripts/build-renderer.sh
+
+      - name: Install Playwright Chromium
+        working-directory: Renderer
+        run: npx playwright install chromium
+
+      - name: Run renderer browser integration tests
+        working-directory: Renderer
+        run: npm run test:browser
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: App
+        run: xcodegen generate
+
+      - name: List generated project schemes
+        run: xcodebuild -list -project App/MarkAll.xcodeproj
+
+      # --- Debug build ---
+      - name: Compile macOS Debug configuration
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-macOS \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            ARCHS='arm64 x86_64' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY='' \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | xcbeautify --quiet || true
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-macOS \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      # --- Unit tests ---
+      - name: Run macOS unit tests
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-macOS \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -enableCodeCoverage YES \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      # --- Release build ---
+      - name: Compile macOS Release configuration
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-macOS \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            ARCHS='arm64 x86_64' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+
+      # --- Application bundle validation ---
+      - name: Validate macOS application bundle
+        run: |
+          APP_PATH="$(find ~/Library/Developer/Xcode/DerivedData -name 'MarkAll.app' -path '*/Release/*' | head -1)"
+          if [ -z "$APP_PATH" ]; then
+            APP_PATH="$(find ~/Library/Developer/Xcode/DerivedData -name 'MarkAll.app' | head -1)"
+          fi
+          echo "App path: $APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::MarkAll.app not found in DerivedData"
+            exit 1
+          fi
+          echo "=== Bundle identifier ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Contents/Info.plist"
+          echo "=== Version ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist"
+          echo "=== Build ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Contents/Info.plist"
+          echo "=== Architecture slices ==="
+          lipo -archs "$APP_PATH/Contents/MacOS/MarkAll"
+          echo "=== Bundled renderer resources ==="
+          ls -la "$APP_PATH/Contents/Resources/Renderer/" 2>/dev/null || echo "::warning::Renderer resources not bundled"
+          echo "=== Required licence files ==="
+          found_licence=false
+          for f in "$APP_PATH/Contents/Resources/"*; do
+            case "$(basename "$f")" in
+              LICENSE*|NOTICE*) echo "  $(basename "$f")"; found_licence=true ;;
+            esac
+          done
+          if [ "$found_licence" = false ]; then echo "::warning::Licence files not bundled"; fi
+
+      - name: Upload macOS result bundle on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-result-bundle
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/**/Logs/**/*.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  ios-verify:
+    name: iOS verification
+    if: ${{ github.event.inputs.scope != 'macos-only' }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+
+      - name: Report runner environment
+        run: |
+          echo "=== Operating system ==="
+          sw_vers
+          echo "=== Xcode version ==="
+          xcodebuild -version
+          echo "=== Swift compiler version ==="
+          swift --version
+          echo "=== Available simulator runtimes ==="
+          xcrun simctl runtime list -j 2>/dev/null || xcodebuild -showsdks
+          echo "=== Available simulator devices ==="
+          xcrun simctl list devices available
+
+      - name: Build and stage the shared renderer
+        run: bash scripts/build-renderer.sh
+
+      - name: Install Playwright Chromium
+        working-directory: Renderer
+        run: npx playwright install chromium
+
+      - name: Run renderer browser integration tests
+        working-directory: Renderer
+        run: npm run test:browser
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: App
+        run: xcodegen generate
+
+      - name: Ensure an iPhone simulator is available
+        id: sim
+        run: |
+          SIM_ID="$(bash scripts/ensure-ios-simulator.sh)"
+          echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+          echo "Selected simulator: $SIM_ID"
+          xcrun simctl list devices | grep "$SIM_ID"
+
+      - name: Boot the simulator
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.sim_id }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.sim_id }}"
+
+      - name: Compile iOS simulator Debug configuration
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-iOS \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.sim_id }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Run iOS simulator unit tests
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-iOS \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.sim_id }}" \
+            -enableCodeCoverage YES \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+
+      # Discover an iPad simulator for adaptive-layout verification.
+      - name: Discover an iPad simulator
+        id: ipad
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in data['devices'].items():
+            if 'iOS' in runtime:
+              for d in devices:
+                if d['isAvailable'] and 'iPad' in d['name']:
+                  print(d['udid']); sys.exit(0)
+          sys.exit(0)
+          ")
+          if [ -z "$SIM_ID" ]; then
+            echo "No iPad simulator available; skipping iPad layout tests."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "Selected iPad simulator: $SIM_ID"
+          fi
+
+      - name: Compile iPad simulator build
+        if: ${{ steps.ipad.outputs.available == 'true' }}
+        run: |
+          xcrun simctl boot "${{ steps.ipad.outputs.sim_id }}" || true
+          xcrun simctl bootstatus "${{ steps.ipad.outputs.sim_id }}"
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-iOS \
+            -configuration Debug \
+            -destination "id=${{ steps.ipad.outputs.sim_id }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      # --- Physical-device arm64 build (unsigned) ---
+      - name: Build arm64 physical-device application (unsigned)
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-iOS \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/MarkAll.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY='' \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS='' \
+            archive
+
+      - name: Validate iOS application bundle
+        run: |
+          APP_PATH="build/MarkAll.xcarchive/Products/Applications/MarkAll.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::MarkAll.app not found in archive"
+            exit 1
+          fi
+          echo "=== Bundle identifier ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          echo "=== Version ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist"
+          echo "=== Architecture ==="
+          lipo -archs "$APP_PATH/MarkAll"
+          lipo -archs "$APP_PATH/MarkAll" | grep arm64 >/dev/null || (echo "::error::Missing arm64 slice"; exit 1)
+          echo "=== Bundled renderer resources ==="
+          ls -la "$APP_PATH/Renderer/" 2>/dev/null || echo "::warning::Renderer resources not bundled"
+
+      - name: Upload iOS result bundle on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-result-bundle
+          path: |
+            build/**/*.xcresult
+            **/*.xcresult
+          retention-days: 7
+          if-no-files-found: ignore

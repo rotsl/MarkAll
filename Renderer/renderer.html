@@ -1,0 +1,59 @@
+<!--
+SPDX-FileCopyrightText: 2026 Rohan R
+SPDX-License-Identifier: Apache-2.0
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src data: blob:; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<title>MarkAll Preview</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; color: CanvasText; background: Canvas; font: 16px/1.65 -apple-system, system-ui, sans-serif; }
+  body[data-theme="graphite"] { color-scheme: light; color: #2e3033; background: #fafaf5; }
+  body[data-theme="graphite-dark"] { color-scheme: dark; color: #e6e8eb; background: #1f2126; }
+  body[data-theme="high-contrast"] { color-scheme: light; color: #000; background: #fff; }
+  body[data-theme="sepia"] { color-scheme: light; color: #403021; background: #f5edd6; }
+  body[data-theme="graphite-dark"] section.plot svg text { fill: #e6e8eb; }
+  body[data-theme="graphite-dark"] section.plot svg rect[fill="none"] { stroke: #e6e8eb; }
+  #root { max-width: 760px; margin: 0 auto; padding: 2rem clamp(1.25rem, 5vw, 3rem); overflow-wrap: anywhere; }
+  h1, h2, h3 { line-height: 1.25; letter-spacing: -.025em; }
+  h1 { font-size: 2rem; }
+  pre { background: color-mix(in srgb, CanvasText 6%, Canvas); padding: 1rem; border-radius: 10px; overflow-x: auto; }
+  code { font-family: ui-monospace, monospace; }
+  table { border-collapse: collapse; max-width: 100%; }
+  th, td { border: 1px solid GrayText; padding: .35rem .65rem; }
+  .callout { border-left: 3px solid #638dd1; padding: .5rem 1rem; }
+  .math-display { margin: 1.5rem 0; overflow-x: auto; text-align: center; }
+  mjx-container svg, svg { max-width: 100%; height: auto; }
+  .schedule-chart { display: block; width: 100%; overflow: visible; }
+  .chart-date, .chart-label { fill: currentColor; font: 12px -apple-system, system-ui, sans-serif; }
+  .chart-legend { color: GrayText; font-size: .8rem; }
+  .render-warning { color: #b83245; white-space: pre-wrap; }
+  .variable-slider { display: grid; grid-template-columns: minmax(5em, auto) 1fr 4em; gap: .75rem; align-items: center; margin: .75rem 0; }
+  section.computed { padding: .75rem; background: color-mix(in srgb, CanvasText 6%, Canvas); border-radius: 8px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  .reduced * { animation:none !important; transition:none !important }
+  body[data-theme="high-contrast"] .plot svg path {stroke:#004488}
+  body[data-theme="high-contrast"] .plot svg circle {fill:#004488}
+  body[data-theme="high-contrast"] .schedule-chart rect {stroke:black;stroke-width:2px}
+  .schedule-chart [tabindex]:focus {stroke:currentColor;stroke-width:3}
+  img, video, audio { max-width: 100%; }
+  .figure { display:block; margin-block:1em }
+  .caption { display:block; font-size:.9em }
+  .calendar td { vertical-align:top; width:14.28%; height:5em }
+  .calendar time { display:block; font-weight:bold }
+  @media print { button, input[type=range], nav { display:none } figure, .figure, svg, tr { break-inside:avoid } }
+</style>
+<script defer src="mathjax-config.js"></script>
+<script defer src="vendor/mathjax-tex-svg.js"></script>
+<script defer src="vendor/mermaid.min.js"></script>
+<script defer src="dist/browser-bridge.js"></script>
+</head>
+<body>
+<main id="root"></main>
+</body>
+</html>

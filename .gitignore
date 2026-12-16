@@ -1,0 +1,95 @@
+# Build output
+dist/
+build/
+.build/
+out/
+App/MarkAll.xcodeproj/
+Resources/Renderer/
+
+# Local audit reports and completion notes
+COMPLETION_SUMMARY.md
+*_COMPLETION_SUMMARY.md
+AUDIT_SUMMARY.md
+SECURITY_AUDIT.md
+SECURITY_REVIEW.md
+RELEASE_READINESS.md
+DEVELOPMENT_SUMMARY.md
+DEVELOPMENT_NOTES.md
+
+# Apple development artefacts
+DerivedData/
+*.xcuserstate
+*.xcresult
+*.xccovreport
+*.xccovarchive
+*.dSYM
+*.dSYM.zip
+*.ipa
+*.dmg
+*.xcarchive
+xcuserdata/
+build/Build/
+*.swp
+
+# JavaScript / TypeScript
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.vite/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Rust
+target/
+
+# Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+site/
+
+# Security and signing
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+
+# Private development material (must never be committed)
+.private/
+.internal/
+scratch/
+scratchpad/
+development-notes/
+internal-docs/
+research-notes/
+tmp/
+temp/
+logs/
+
+# Operating system and editor artefacts
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+*.bak
+
+# Lockfiles (do NOT ignore these — they are required for reproducible builds)
+!package-lock.json
+!Cargo.lock
+
+# Local Apple distribution builds
+/local_dist/

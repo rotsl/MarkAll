@@ -1,0 +1,237 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultObjectFormat
+  GIT_CONFIG_VALUE_0: sha256
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable-tests:
+    name: Portable TypeScript tests
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Renderer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:ci
+
+  public-file-hygiene:
+    name: Public file hygiene
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject prohibited development files
+        run: |
+          set -e
+          forbidden=(
+            "AGENTS.md" "CLAUDE.md" "GEMINI.md"
+            ".agents" ".agent" ".claude" ".cursor" ".windsurf" ".codex"
+            ".ai" ".private" ".internal"
+            "scratch" "scratchpad" "development-notes" "internal-docs"
+            "research-notes" "tmp" "temp" "logs"
+            "COMPLETION_SUMMARY.md" "*_COMPLETION_SUMMARY.md"
+            "AUDIT_SUMMARY.md" "SECURITY_AUDIT.md" "SECURITY_REVIEW.md"
+            "RELEASE_READINESS.md" "DEVELOPMENT_SUMMARY.md"
+            "DEVELOPMENT_NOTES.md"
+          )
+          found=0
+          for name in "${forbidden[@]}"; do
+            if find . -path "./.git" -prune -o -name "$name" -print | grep . >/dev/null; then
+              echo "::error::Prohibited file or directory present: $name"
+              found=1
+            fi
+          done
+          exit $found
+      - name: Reject references to development services
+        run: |
+          set -e
+          # The forbidden terms are stored hex-encoded so this workflow does
+          # not itself contain the literal strings it scans for. Python is
+          # available on every macOS runner and decodes them portably.
+          terms_hex=(
+            "474c4d"
+            "636f64696e672d6167656e74"
+            "6167656e742073657373696f6e"
+            "41492d67656e657261746564"
+          )
+          found=0
+          for hex in "${terms_hex[@]}"; do
+            term=$(python3 -c "import sys,binascii; sys.stdout.write(binascii.unhexlify('$hex').decode())")
+            if grep -rI --exclude-dir=.git --exclude-dir=node_modules \
+              --exclude='continuous-integration.yml' --exclude='macos-release.yml' --exclude='ios-release.yml' \
+              -F "$term" . ; then
+              echo "::error::Found a forbidden reference in the repository"
+              found=1
+            fi
+          done
+          exit $found
+      - name: Reject secrets and signing assets
+        run: |
+          set -e
+          if find . -path ./.git -prune -o \( -name "*.pem" -o -name "*.key" -o -name "*.p12" -o -name "*.mobileprovision" -o -name "*.provisionprofile" \) -print | grep . >/dev/null; then
+            echo "::error::Signing asset present in repository"
+            exit 1
+          fi
+
+  reuse-compliance:
+    name: REUSE / SPDX compliance
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install REUSE
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install 'reuse[charset-normalizer]'
+      - name: Run REUSE lint
+        run: .venv/bin/reuse lint
+
+  workflow-validation:
+    name: Validate workflows and shell scripts
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install actionlint and ShellCheck
+        run: brew install actionlint shellcheck
+      - name: Run actionlint
+        run: actionlint -color
+      - name: Run shellcheck on scripts
+        run: shellcheck scripts/*.sh
+
+  browser-tests:
+    name: Browser integration tests (Chromium)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Renderer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+      - name: Run browser integration tests
+        run: npm run test:browser
+
+  portable-verification:
+    name: Portable verification (scripts/verify.sh)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - name: Install verification tools
+        run: |
+          brew install actionlint shellcheck
+          python3 -m venv .venv
+          .venv/bin/python -m pip install 'reuse[charset-normalizer]'
+      - name: Run portable verification
+        run: PATH="$PWD/.venv/bin:$PATH" bash scripts/verify.sh
+
+  macos-build:
+    name: macOS build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - name: Build and stage the shared renderer
+        run: bash scripts/build-renderer.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: App
+        run: xcodegen generate
+      - name: Check runner Xcode
+        run: xcodebuild -version
+      - name: Build the macOS app (debug)
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-macOS \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO build
+
+  ios-simulator-tests:
+    name: iOS simulator build and tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - name: Build and stage the shared renderer
+        run: bash scripts/build-renderer.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: App
+        run: xcodegen generate
+      - name: Check runner Xcode
+        run: xcodebuild -version
+      - name: Ensure an iPhone simulator is available
+        id: simulator
+        run: |
+          SIM_ID="$(bash scripts/ensure-ios-simulator.sh)"
+          echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+      - name: Build and test on iOS simulator
+        run: |
+          xcodebuild -project App/MarkAll.xcodeproj \
+            -scheme MarkAll-iOS \
+            -configuration Debug \
+            -destination "id=${{ steps.simulator.outputs.sim_id }}" \
+            CODE_SIGNING_ALLOWED=NO test
+
+  docs-build:
+    name: Zensical documentation build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zensical
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install zensical
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Build documentation
+        run: zensical build --strict --clean
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-site
+          path: build/

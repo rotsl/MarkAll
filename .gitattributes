@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+# Normalise line endings; the parser handles both LF and CRLF.
+* text=auto eol=lf
+
+# Binary asset types.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.tiff binary
+*.zip binary
+*.dmg binary
+*.ipa binary
+*.xcarchive binary
+
+# Lockfiles: merge without conflicts.
+package-lock.json -diff
+Cargo.lock -diff
+
+# MarkAll source documents are text.
+*.ma text
+*.md text
+*.mw text
+
+# Exclude local-only reports and instructions from source archives.
+AGENTS.md export-ignore
+CLAUDE.md export-ignore
+GEMINI.md export-ignore
+COMPLETION_SUMMARY.md export-ignore
+*_COMPLETION_SUMMARY.md export-ignore
+AUDIT_SUMMARY.md export-ignore
+SECURITY_AUDIT.md export-ignore
+SECURITY_REVIEW.md export-ignore
+RELEASE_READINESS.md export-ignore
+DEVELOPMENT_SUMMARY.md export-ignore
+DEVELOPMENT_NOTES.md export-ignore
+.agents/** export-ignore
+.agent/** export-ignore
+.claude/** export-ignore
+.cursor/** export-ignore
+.windsurf/** export-ignore
+.codex/** export-ignore
+.ai/** export-ignore
+.private/** export-ignore
+.internal/** export-ignore
+scratch/** export-ignore
+scratchpad/** export-ignore
+development-notes/** export-ignore
+internal-docs/** export-ignore
+research-notes/** export-ignore
+tmp/** export-ignore
+temp/** export-ignore
+logs/** export-ignore

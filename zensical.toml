@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+# Zensical documentation configuration for MarkAll.
+# Site is published at https://rotsl.automatorpi.uk/MarkAll/
+
+[project]
+site_name = "MarkAll"
+site_description = "Everything in plain text. A local-first, scientific-grade document editor, knowledge graph, timeline, and publisher for Apple platforms."
+site_url = "https://rotsl.automatorpi.uk/MarkAll/"
+docs_dir = "docs"
+site_dir = "build"
+extra_css = ["stylesheets/downloads.css"]
+extra_javascript = ["javascripts/downloads.js"]
+
+[project.theme]
+logo = "assets/MarkAllLogo.png"
+language = "en"
+
+[[project.theme.palette]]
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"

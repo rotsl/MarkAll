@@ -1,0 +1,55 @@
+{
+  "name": "@markall/renderer",
+  "version": "0.1.0",
+  "description": "MarkAll shared rendering, parsing, graph, timeline, scheduling and science engine.",
+  "license": "Apache-2.0",
+  "author": "Rohan R",
+  "homepage": "https://rotsl.automatorpi.uk/MarkAll/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rotsl/MarkAll.git"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "styles",
+    "src",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && esbuild src/webview.ts --bundle --platform=browser --format=iife --global-name=MarkAll --target=es2022 --outfile=dist/webview.js && esbuild browser-bridge.js --loader:.wasm=binary --loader:.csl=text --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/browser-bridge.js && esbuild src/graph.ts --bundle --platform=browser --format=iife --global-name=MarkAllGraph --target=es2022 --outfile=dist/workspace.js",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --experimental-test-coverage tests/*.test.ts",
+    "test:ci": "node --test tests/*.test.ts",
+    "test:browser": "node browser-tests/run.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/papaparse": "^5.5.3",
+    "esbuild-wasm": "^0.28.2",
+    "playwright": "^1.66.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "@viz-js/viz": "3.32.0",
+    "citeme-engine-wasm": "0.4.0",
+    "fflate": "0.8.3",
+    "katex": "^0.19.1",
+    "papaparse": "5.5.3"
+  }
+}

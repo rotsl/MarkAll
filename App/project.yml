@@ -1,0 +1,150 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+# XcodeGen project specification for MarkAll.
+# Generate the Xcode project with:
+#   brew install xcodegen
+#   cd App && xcodegen generate
+# See https://github.com/yonaskolb/XcodeGen for installation and usage.
+
+name: MarkAll
+options:
+  bundleIdPrefix: com.rotsl
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: ""
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+    GENERATE_INFOPLIST_FILE: "NO"
+
+packages:
+  MarkAllCore:
+    path: ..
+
+targets:
+  MarkAll-macOS:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: Shared
+      - path: macOS
+    preBuildScripts:
+      - name: Stage shared renderer
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          source="${SRCROOT}/../Resources/Renderer"
+          destination="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Renderer"
+          if [ ! -f "${source}/renderer.html" ] || [ ! -f "${source}/dist/browser-bridge.js" ] || [ ! -f "${source}/vendor/mathjax-tex-svg.js" ] || [ ! -f "${source}/vendor/mermaid.min.js" ]; then
+            echo "Renderer assets are missing; run scripts/build-renderer.sh before building." >&2
+            exit 1
+          fi
+          mkdir -p "${destination}"
+          ditto "${source}/." "${destination}"
+          ditto "${SRCROOT}/../Resources/Templates" "${destination}/Templates"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall
+        PRODUCT_NAME: MarkAll
+        INFOPLIST_FILE: macOS/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ARCHS: arm64 x86_64
+        ONLY_ACTIVE_ARCH: "NO"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+        COMBINE_HIDPI_IMAGES: "YES"
+        ENABLE_HARDENED_RUNTIME: "YES"
+
+  MarkAllCoreTests-macOS:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: ../Tests/MarkAllCoreTests
+    dependencies:
+      - package: MarkAllCore
+        product: MarkAllCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall.tests.macos
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  MarkAll-iOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Shared
+      - path: iOS
+    preBuildScripts:
+      - name: Stage shared renderer
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          source="${SRCROOT}/../Resources/Renderer"
+          destination="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Renderer"
+          if [ ! -f "${source}/renderer.html" ] || [ ! -f "${source}/dist/browser-bridge.js" ] || [ ! -f "${source}/vendor/mathjax-tex-svg.js" ] || [ ! -f "${source}/vendor/mermaid.min.js" ]; then
+            echo "Renderer assets are missing; run scripts/build-renderer.sh before building." >&2
+            exit 1
+          fi
+          mkdir -p "${destination}"
+          ditto "${source}/." "${destination}"
+          ditto "${SRCROOT}/../Resources/Templates" "${destination}/Templates"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall
+        PRODUCT_NAME: MarkAll
+        INFOPLIST_FILE: iOS/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ARCHS: arm64
+        TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+
+  MarkAllCoreTests-iOS:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ../Tests/MarkAllCoreTests
+    dependencies:
+      - package: MarkAllCore
+        product: MarkAllCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall.tests.ios
+        GENERATE_INFOPLIST_FILE: "YES"
+
+schemes:
+  MarkAll-macOS:
+    build:
+      targets:
+        MarkAll-macOS: all
+    test:
+      targets:
+        - MarkAllCoreTests-macOS
+    run:
+      config: Debug
+    archive:
+      config: Release
+  MarkAll-iOS:
+    build:
+      targets:
+        MarkAll-iOS: all
+    test:
+      targets:
+        - MarkAllCoreTests-iOS
+    run:
+      config: Debug
+    archive:
+      config: Release

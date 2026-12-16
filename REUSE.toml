@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026 Rohan R
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+
+[[annotations]]
+path = "Renderer/vendor/mathjax-tex-svg.js"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "The MathJax Consortium"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "Renderer/vendor/mermaid.min.js"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2014-2022 Knut Sveidqvist and Mermaid contributors"
+SPDX-License-Identifier = "MIT AND Apache-2.0"
+
+[[annotations]]
+path = "**/*.ma"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.mw"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.svg"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.png"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "Renderer/package-lock.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "Renderer/tsconfig.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "zensical.toml"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ".gitattributes"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "Resources/Templates/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ".gitignore"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.plist"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "**/*.entitlements"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "App/project.yml"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+# XcodeGen output and the staged WebKit renderer are generated from
+# Apache-2.0 sources and are not committed.
+[[annotations]]
+path = "App/MarkAll.xcodeproj/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "Resources/Renderer/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 Rohan R", "The MathJax Consortium", "2014-2022 Knut Sveidqvist and Mermaid contributors", "2013-2020 Khan Academy and other contributors"]
+SPDX-License-Identifier = "Apache-2.0 AND MIT"
+
+# Build artefacts: generated from Apache-2.0 source by the TypeScript
+# compiler. They are gitignored and never shipped in the source archive;
+# this annotation keeps REUSE lint clean in a working tree that contains a
+# local build.
+[[annotations]]
+path = "Renderer/dist/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = ["2026 Rohan R", "2013-2020 Khan Academy and other contributors"]
+SPDX-License-Identifier = "Apache-2.0 AND MIT"
+
+[[annotations]]
+path = ["Rust/Cargo.lock", "Rust/LICENSE"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
