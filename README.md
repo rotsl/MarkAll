@@ -27,11 +27,11 @@ Rust calculates the results locally on the CPU.
 
 ### Cargo
 
-The Rust package is `markall-macos`. With Rust 1.85 or later and the Xcode
-Command Line Tools installed, run these commands from the repository root.
+With Rust 1.85 or later and the Xcode Command Line Tools installed,
+install [markall-macos from crates.io](https://crates.io/crates/markall-macos).
 
 ```sh
-cargo install --locked --path Rust
+cargo install --locked markall-macos
 markall-macos ~/Research
 ```
 
@@ -40,10 +40,10 @@ markall-macos ~/Research
 The [rotsl tap](https://github.com/rotsl/homebrew-tap) defines two packages
 for the same editor.
 
-| Package | Opens from |
-| --- | --- |
-| [`rotsl/tap/markall-rust`](https://github.com/rotsl/homebrew-tap/blob/main/Casks/markall-rust.rb) · App cask | Finder as **MarkAll Rust.app** |
-| [`rotsl/tap/markall-macos`](https://github.com/rotsl/homebrew-tap/blob/main/Formula/markall-macos.rb) · Formula | Terminal with `markall-macos` |
+| Package | Install command | Direct download (0.1.0) |
+| --- | --- | --- |
+| [Finder app](https://github.com/rotsl/homebrew-tap/blob/main/Casks/markall-rust.rb) | `brew install --cask rotsl/tap/markall-rust` | [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.zip) |
+| [Terminal launcher](https://github.com/rotsl/homebrew-tap/blob/main/Formula/markall-macos.rb) | `brew install rotsl/tap/markall-macos` | [Terminal archive](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.tar.gz) |
 
 Use the Swift app for citations, diagrams, media and the full set of export formats.
 
