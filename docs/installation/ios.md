@@ -40,7 +40,7 @@ unzip -l MarkAll-0.1.0-iOS-unsigned.ipa
 ## Verify the checksum
 
 ```sh
-shasum -a 256 -c MarkAll-0.1.0-iOS-SHA256SUMS.txt
+shasum -a 256 -c MarkAll-iOS-SHA256SUMS.txt
 ```
 
 ## Limitations of unsigned builds

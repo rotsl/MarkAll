@@ -52,7 +52,7 @@ Every release ships a SHA-256 checksum file. After downloading an archive,
 verify it before opening:
 
 ```sh
-shasum -a 256 -c MarkAll-0.1.0-macOS-SHA256SUMS.txt
+shasum -a 256 -c MarkAll-macOS-SHA256SUMS.txt
 ```
 
 The checksums are generated from the actual release archives. If a checksum

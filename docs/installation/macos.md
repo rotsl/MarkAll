@@ -37,7 +37,7 @@ native file picker. Grant access only to the folders you intend to edit.
 ## Verify the checksum
 
 ```sh
-shasum -a 256 -c MarkAll-0.1.0-macOS-SHA256SUMS.txt
+shasum -a 256 -c MarkAll-macOS-SHA256SUMS.txt
 ```
 
 ## System requirements

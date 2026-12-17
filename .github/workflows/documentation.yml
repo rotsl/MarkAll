@@ -10,6 +10,7 @@ on:
       - 'docs/**'
       - 'Examples/**'
       - 'scripts/stage-examples.sh'
+      - 'scripts/stage-downloads.sh'
       - 'zensical.toml'
       - '.github/workflows/documentation.yml'
   pull_request:
@@ -17,6 +18,7 @@ on:
       - 'docs/**'
       - 'Examples/**'
       - 'scripts/stage-examples.sh'
+      - 'scripts/stage-downloads.sh'
       - 'zensical.toml'
       - '.github/workflows/documentation.yml'
   workflow_dispatch:
@@ -28,7 +30,6 @@ on:
     branches: [main]
 
 permissions:
-  actions: read
   contents: read
   pages: write
   id-token: write
@@ -46,7 +47,7 @@ jobs:
   build:
     name: Build Zensical documentation
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Install Zensical
@@ -56,125 +57,17 @@ jobs:
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Build documentation
         run: zensical build --strict --clean
-      - name: Package the public examples
-        run: bash scripts/stage-examples.sh build/downloads/MarkAll-Examples.zip
-      - name: Find latest successful release artifacts
-        id: releases
-        uses: actions/github-script@v7
+      - uses: actions/setup-node@v4
         with:
-          script: |
-            const workflows = {
-              macos: "macos-release.yml",
-              ios: "ios-release.yml",
-            };
-
-            for (const [platform, workflow_id] of Object.entries(workflows)) {
-              const { data } = await github.rest.actions.listWorkflowRuns({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                workflow_id,
-                branch: "main",
-                status: "completed",
-                per_page: 100,
-              });
-              const run = data.workflow_runs.find(
-                (candidate) => candidate.conclusion === "success",
-              );
-              if (!run) {
-                core.info(`No successful ${platform} release run found.`);
-                continue;
-              }
-
-              const { data: artifactData } =
-                await github.rest.actions.listWorkflowRunArtifacts({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  run_id: run.id,
-                });
-              const suffix = platform === "macos" ? "-macOS" : "-iOS";
-              const artifact = artifactData.artifacts.find(
-                (candidate) =>
-                  !candidate.expired &&
-                  candidate.name.startsWith("MarkAll-") &&
-                  candidate.name.endsWith(suffix),
-              );
-              if (!artifact) {
-                core.info(`No retained ${platform} release artifact found.`);
-                continue;
-              }
-
-              core.setOutput(`${platform}_run_id`, run.id);
-              core.info(`Found ${platform} release artifact in run ${run.id}.`);
-            }
-      - name: Download macOS release artifact
-        if: steps.releases.outputs.macos_run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          pattern: MarkAll-*-macOS
-          merge-multiple: true
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ steps.releases.outputs.macos_run_id }}
-          path: release-assets/macos
-      - name: Download iOS release artifact
-        if: steps.releases.outputs.ios_run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          pattern: MarkAll-*-iOS
-          merge-multiple: true
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ steps.releases.outputs.ios_run_id }}
-          path: release-assets/ios
-      - name: Stage direct download assets
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Renderer/package-lock.json
+      - name: Build unsigned Apple distributions outside the site
         run: |
-          set -euo pipefail
-          mkdir -p build/downloads
-
-          if [ -d release-assets/macos ]; then
-            dmg="$(find release-assets/macos -type f -name 'MarkAll-*-macOS-universal.dmg' -print -quit)"
-            if [ -z "$dmg" ]; then
-              echo "::error::Successful macOS run did not contain the expected DMG."
-              exit 1
-            fi
-            cp "$dmg" build/downloads/MarkAll-macOS.dmg
-            shasum -a 256 build/downloads/MarkAll-macOS.dmg \
-              > build/downloads/MarkAll-macOS-SHA256SUMS.txt
-          fi
-
-          if [ -d release-assets/ios ]; then
-            ipa="$(find release-assets/ios -type f -name 'MarkAll-*-iOS-unsigned.ipa' -print -quit)"
-            if [ -z "$ipa" ]; then
-              echo "::error::Successful iOS run did not contain the expected IPA."
-              exit 1
-            fi
-            cp "$ipa" build/downloads/MarkAll-iOS.ipa
-            shasum -a 256 build/downloads/MarkAll-iOS.ipa \
-              > build/downloads/MarkAll-iOS-SHA256SUMS.txt
-          fi
-
-          site_downloads="https://rotsl.automatorpi.uk/MarkAll/downloads"
-          for name in \
-            MarkAll-macOS.dmg \
-            MarkAll-macOS-SHA256SUMS.txt \
-            MarkAll-iOS.ipa \
-            MarkAll-iOS-SHA256SUMS.txt; do
-            destination="build/downloads/$name"
-            if [ -f "$destination" ]; then
-              continue
-            fi
-
-            status="$(curl --silent --show-error --location \
-              --output "$destination" --write-out '%{http_code}' \
-              "$site_downloads/$name")" || {
-                echo "::error::Could not preserve existing download $name."
-                exit 1
-              }
-            if [ "$status" = "404" ]; then
-              rm -f "$destination"
-            elif [ "$status" != "200" ]; then
-              echo "::error::Unexpected HTTP $status while preserving $name."
-              exit 1
-            fi
-          done
+          brew install xcodegen
+          bash scripts/package-local.sh
+      - name: Stage and verify direct downloads
+        run: bash scripts/stage-downloads.sh build/downloads
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/

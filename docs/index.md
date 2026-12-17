@@ -47,12 +47,18 @@ to save an editable copy in a folder you choose.
 
 ## Downloads
 
-Download the [macOS DMG](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-macOS.dmg)
-or [iPhone/iPad IPA](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.ipa)
-directly from this site. Both packages are unsigned and must be signed with
-your own Apple Developer credentials before installation. See the
-[macOS signing guide](installation/macos-signing.md) and
-[iOS signing guide](installation/ios-signing.md).
+Use **Downloads** at the top of any page, or choose a file below.
+
+| Platform | Direct downloads |
+| --- | --- |
+| macOS · Intel and Apple silicon | [Disk image](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-macOS.dmg) · [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-macOS.zip) |
+| iPhone and iPad | [IPA](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.ipa) · [Xcode archive](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.xcarchive.zip) · [Apple silicon simulator](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS-Simulator-arm64.zip) |
+| Rust · Apple silicon | [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.zip) · [Terminal launcher](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.tar.gz) · [Cargo source](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0.crate) |
+| Resources | [Example workspace](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-Examples.zip) · [SHA-256 checksums](https://rotsl.automatorpi.uk/MarkAll/downloads/SHA256SUMS.txt) |
+
+The Swift builds are unsigned. See the [macOS signing guide](installation/macos-signing.md)
+and [iOS signing guide](installation/ios-signing.md). The Rust app is ad hoc
+signed and has no Apple notarization.
 
 ## Privacy and security
 
