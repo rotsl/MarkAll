@@ -7,14 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # MarkAll
 
-[![CI](https://img.shields.io/github/actions/workflow/status/rotsl/MarkAll/continuous-integration.yml?branch=main&label=CI&style=flat-square)](https://github.com/rotsl/MarkAll/actions/workflows/continuous-integration.yml)
 [![Documentation](https://img.shields.io/github/actions/workflow/status/rotsl/MarkAll/documentation.yml?branch=main&label=Documentation&style=flat-square)](https://rotsl.automatorpi.uk/MarkAll/)
 [![crates.io](https://img.shields.io/crates/v/markall-macos?label=crates.io&style=flat-square)](https://crates.io/crates/markall-macos)
 [![Homebrew](https://img.shields.io/badge/Homebrew-rotsl%2Ftap-2563eb?style=flat-square)](https://github.com/rotsl/homebrew-tap#markall-for-apple-silicon)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20iOS%20%C2%B7%20iPadOS-2563eb?style=flat-square)](https://rotsl.automatorpi.uk/MarkAll/installation/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-2563eb?style=flat-square)](https://github.com/rotsl/MarkAll/blob/main/LICENSE)
 
-> Everything in plain text.
+> Everything in plain text. All because I wanted  .𐌌𐌀 own  extension 🥲
 
 MarkAll edits plain text on macOS, iPadOS and iOS. Open a Markdown file,
 a MarkAll document or a Markwhen schedule. Split view opens with your source
