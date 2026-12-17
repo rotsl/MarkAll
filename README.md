@@ -18,6 +18,8 @@ The app renders equations, plots and Mermaid diagrams offline. To share a
 document, export a PDF or HTML file. To send the source and local media
 together, choose a portable package.
 
+![MarkAll in action](MA.gif)
+
 ## Rust and Homebrew for Apple silicon
 
 [MarkAll Rust](Rust/README.md) runs on M-series Macs with macOS 14 or later.

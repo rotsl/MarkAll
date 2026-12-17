@@ -53,6 +53,8 @@ Its native AppKit editor opens the source and preview side by side. Choose
 **Example** and move the slider to see the decay curve and half-life change.
 Rust calculates the results locally on the CPU.
 
+![MarkAll Rust showing a wave interference plot and sliders for the live model](../assets/screenshots/rust.png)
+
 ### Cargo
 
 The Rust package is `markall-macos`. With Rust 1.85 or later and the Xcode

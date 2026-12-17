@@ -52,6 +52,8 @@ macros:
 ---
 ```
 
+![Vector and real number macros beside the rendered equations in Split view](../assets/screenshots/macros.png)
+
 ## Current limitations
 
 The app currently has no equation context menu, copy-as-image action, or

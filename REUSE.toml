@@ -4,6 +4,12 @@
 version = 1
 
 [[annotations]]
+path = "MA.gif"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
 path = "Renderer/vendor/mathjax-tex-svg.js"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "The MathJax Consortium"

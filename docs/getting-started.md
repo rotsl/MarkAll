@@ -86,6 +86,8 @@ Choose Export in the toolbar. On macOS you can also use File → Export.
 Choose HTML to share a page or PDF to share a fixed layout. Check the
 [PDF settings](publishing/pdf-compilation.md) before exporting.
 
+![Export menu with the native MarkAll format, PDF, HTML and other formats](assets/screenshots/export.png)
+
 ## Next steps
 
 - Read the [MarkAll syntax reference](reference/markall-syntax.md) for the

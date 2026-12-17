@@ -20,6 +20,8 @@ Scientific Plot and Data Table show the figures and tables in the current
 document. Publication Preview numbers headings. Graph shows links across
 the workspace.
 
+![View menu with Live Preview selected and the available document views](assets/screenshots/views.png)
+
 ## Search and display
 
 Choose **Find and Replace** to search the open document. Expand the
@@ -28,6 +30,8 @@ buttons to adjust text size.
 
 Open **Appearance → Preferences → Editor** to set the font, size and line
 height. The page number setting applies to PDF output.
+
+![Insert menu for media, equations, timelines, diagrams, plots and tables](assets/screenshots/insert.png)
 
 ## Automatic saving
 

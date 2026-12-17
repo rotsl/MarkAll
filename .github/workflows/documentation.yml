@@ -11,6 +11,7 @@ on:
       - 'Examples/**'
       - 'scripts/stage-examples.sh'
       - 'scripts/stage-downloads.sh'
+      - 'scripts/reuse-downloads.sh'
       - 'zensical.toml'
       - '.github/workflows/documentation.yml'
   pull_request:
@@ -19,9 +20,15 @@ on:
       - 'Examples/**'
       - 'scripts/stage-examples.sh'
       - 'scripts/stage-downloads.sh'
+      - 'scripts/reuse-downloads.sh'
       - 'zensical.toml'
       - '.github/workflows/documentation.yml'
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild the Apple packages and refresh downloads
+        type: boolean
+        default: false
   workflow_run:
     workflows:
       - Release macOS
@@ -58,16 +65,22 @@ jobs:
       - name: Build documentation
         run: zensical build --strict --clean
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_run' || inputs.rebuild == true
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: Renderer/package-lock.json
       - name: Build unsigned Apple distributions outside the site
+        if: github.event_name == 'workflow_run' || inputs.rebuild == true
         run: |
           brew install xcodegen
           bash scripts/package-local.sh
       - name: Stage and verify direct downloads
+        if: github.event_name == 'workflow_run' || inputs.rebuild == true
         run: bash scripts/stage-downloads.sh build/downloads
+      - name: Reuse verified downloads from the live site
+        if: github.event_name != 'workflow_run' && inputs.rebuild != true
+        run: bash scripts/reuse-downloads.sh build/downloads
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/

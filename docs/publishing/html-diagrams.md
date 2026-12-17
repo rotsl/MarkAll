@@ -74,6 +74,8 @@ Use `_font`, `_color` and `_size` with `mermaid`, `graphviz`, `html`,
 `caption` or `number` to override the figure defaults. Text sizes range
 from 8 to 96 pixels. Set `figure_numbering: false` to keep just the caption.
 
+![Diagram style settings beside the rendered analysis pipeline and notes](../assets/screenshots/diagrams.png)
+
 ## Content Security Policy
 
 The embedded WebKit renderer applies a strict CSP:

@@ -20,6 +20,8 @@ template and enter the title and author. MarkAll fills in the date.
 - **Scientific poster** — multi-column layout for a printed poster.
 - **Book chapter** — numbered sections, part and chapter headings.
 
+![Project proposal template with a Gantt chart and budget table](../assets/screenshots/proposal.png)
+
 ## Custom templates
 
 Drop a `.ma` file into `~/Library/Application Support/MarkAll/Templates/`
