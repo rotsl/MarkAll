@@ -86,3 +86,16 @@ SPDX-License-Identifier: Apache-2.0
     width: auto;
   }
 }
+
+.md-footer-meta .markall-visits {
+  align-self: center;
+  margin: .5rem;
+  font-size: .68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-footer-fg-color);
+  text-underline-offset: .15em;
+}
+
+.md-footer-meta .markall-visits:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}

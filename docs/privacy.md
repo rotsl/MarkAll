@@ -55,3 +55,15 @@ anywhere on its own.
 MarkAll does not include an external crash-reporting service. If the
 application crashes, macOS offers to send a crash report to Apple through
 the standard system dialog; that is a system feature, not a MarkAll one.
+
+## Documentation website
+
+The footer shows visits to the documentation since counting began. All guides
+share one counter. [GoatCounter](https://www.goatcounter.com/help/sessions)
+uses your IP address and browser information in memory for up to eight hours
+to count repeat visits in a session once. It uses no cookies. The displayed
+total can take up to four hours to update.
+
+The website sends GoatCounter the same path (`/MarkAll/`) for every guide.
+It omits the page address, query string and referrer. This counter runs only
+on the published documentation site. The MarkAll apps contain no analytics.
