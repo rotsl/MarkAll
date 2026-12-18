@@ -6,16 +6,6 @@ out/
 App/MarkAll.xcodeproj/
 Resources/Renderer/
 
-# Local audit reports and completion notes
-COMPLETION_SUMMARY.md
-*_COMPLETION_SUMMARY.md
-AUDIT_SUMMARY.md
-SECURITY_AUDIT.md
-SECURITY_REVIEW.md
-RELEASE_READINESS.md
-DEVELOPMENT_SUMMARY.md
-DEVELOPMENT_NOTES.md
-
 # Apple development artefacts
 DerivedData/
 *.xcuserstate
@@ -28,8 +18,6 @@ DerivedData/
 *.dmg
 *.xcarchive
 xcuserdata/
-build/Build/
-*.swp
 
 # JavaScript / TypeScript
 node_modules/
@@ -91,5 +79,18 @@ Thumbs.db
 !package-lock.json
 !Cargo.lock
 
-# Local Apple distribution builds
+# Local packages and workspace metadata
 /local_dist/
+/.swiftpm/
+/.cache/
+.markall/
+*.crate
+*.log
+*.profraw
+*.profdata
+*.xcworkspace/
+*.xcuserdatad/
+*.xcodeproj/project.xcworkspace/
+/MarkAll-*.zip
+/markall-macos-*.tar.gz
+/markall-macos-*.zip

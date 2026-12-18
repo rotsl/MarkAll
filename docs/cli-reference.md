@@ -3,73 +3,17 @@ SPDX-FileCopyrightText: 2026 Rohan R
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Command-line reference
+# Rust command-line reference
 
-The `markall` CLI uses the same document semantics as the application. It
-runs on macOS with Node.js 20 or later.
+The [Apple silicon launcher](installation/macos.md#rust-and-homebrew-for-apple-silicon) opens the full editor by default.
 
-## Commands
+| Command | Result |
+| --- | --- |
+| `markall-macos` | Open MarkAll in Split view. |
+| `markall-macos "Study notes.ma"` | Open a document. |
+| `markall-macos --examples "MarkAll Examples"` | Copy the example workspace into a new folder. |
+| `markall-macos "MarkAll Examples"` | Open that workspace. |
+| `markall-macos --lightweight` | Open the simpler editor with basic plots. |
+| `markall-macos --version` | Show the installed version. |
 
-### `markall render <input> [--out <file>] [--title <title>]`
-
-Render a MarkAll document to a self-contained HTML page. Reads from stdin
-when `<input>` is `-` or omitted.
-
-### `markall validate <input>`
-
-Validate a document and print diagnostics. Exits non-zero if any error is
-reported.
-
-### `markall convert <input> --to <md|mw|html|typst|latex> [--mode preserve|compatible|rendered] [--out <file>] [--report]`
-
-Convert between formats. `--report` prints a structured conversion report
-to stderr.
-
-### `markall export <input> --format <html|md|mw|typst|latex> [--out <file>]`
-
-Export a document to a target format. Alias for `convert` with simpler
-flags.
-
-### `markall graph <workspace> --format <json|graphml> [--out <file>]`
-
-Build a knowledge graph from a workspace and emit it as JSON or GraphML.
-
-### `markall evaluate "<expression>" [--var k=v,k=v]`
-
-Evaluate a constrained mathematical expression. Variables are passed as a
-comma-separated `key=value` list.
-
-### `markall schedule <input>`
-
-Read a `gantt` block from a document, run the scheduling engine, and print
-a CSV of task, start, finish, duration, followed by the critical path and
-total project duration.
-
-### `markall doctor`
-
-Print the MarkAll version, the Node version, the platform, and a smoke
-test of the parser, graph builder, scheduler, math evaluator, and HTML
-renderer.
-
-### `markall --version`
-
-Print the MarkAll version.
-
-### `markall --help`
-
-Print the help text.
-
-## Exit codes
-
-- `0` — success.
-- `1` — validation or evaluation error.
-- `2` — invalid arguments or unsupported format.
-
-## Local files
-
-For a document in a subfolder, give the renderer the workspace root to
-resolve absolute links or references to sibling folders.
-
-```sh
-markall render reports/study.ma --workspace .
-```
+Use the full editor for [conversion](conversion.md), [exports](publishing/pdf-compilation.md) and the [workspace graph](graph/knowledge-graph-guide.md).

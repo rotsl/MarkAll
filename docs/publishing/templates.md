@@ -8,6 +8,11 @@ SPDX-License-Identifier: Apache-2.0
 Open a blank document and choose Insert → New from Template. Pick a
 template and enter the title and author. MarkAll fills in the date.
 
+Each bundled template includes a worked example. Replace its sample text
+and data before publishing. To see the completed versions, open the
+**Template** documents in the example workspace. Choose **Publication Preview**
+to see the scientific poster in three columns.
+
 ## Bundled templates
 
 - **Article** — a single-column academic article with abstract, sections,
@@ -22,11 +27,9 @@ template and enter the title and author. MarkAll fills in the date.
 
 ![Project proposal template with a Gantt chart and budget table](../assets/screenshots/proposal.png)
 
-## Custom templates
+## Reuse your own template
 
-Drop a `.ma` file into `~/Library/Application Support/MarkAll/Templates/`
-to make it appear in the New from Template picker. The file's front matter
-`title` field is used as the template name.
+Save a copy of your document and give it a new name before editing. You can also start with any of the seven worked templates in the example workspace.
 
 ## Template variables
 

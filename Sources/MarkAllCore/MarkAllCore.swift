@@ -12,7 +12,7 @@ public enum MarkAllCore {
     public static let formatVersion = "1.0"
 
     /// The application version.
-    public static let appVersion = "0.1.0"
+    public static let appVersion = "0.2.0"
 
     /// The bundle identifier.
     public static let bundleIdentifier = "com.rotsl.markall"

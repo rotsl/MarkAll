@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 Rohan R
-# SPDX-License-Identifier: Apache-2.0
-
 00 Start here.ma
 01 Symbolic equations.ma
 02 Live model.ma
@@ -16,6 +13,25 @@
 08 Citations mla.ma
 08 Citations nature.ma
 09 Software release.ma
+10 Field network.ma
+Field network - Sites.ma
+Field network - Sensors.ma
+Field network - Readings.ma
+Field network - Review.ma
+11 HTML field report.ma
+12 HTML software manual.ma
+13 Interactive curves.ma
+14 Signal atlas.ma
+15 Typing and media.ma
+16 Standalone note.ma
+17 Greek letters and powers.ma
+18 Workspace index and shortcuts.ma
+Signal atlas - Complex plane.ma
+Signal atlas - Decay.ma
+Signal atlas - Probe.ma
+Signal atlas - Review.ma
+11 HTML field report.html
+12 HTML software manual.html
 Plot bar.ma
 Plot box.ma
 Plot confusion-matrix.ma
@@ -42,6 +58,13 @@ Template project-proposal.ma
 Template scientific-poster.ma
 Template technical-report.ma
 Template thesis-chapter.ma
+Templates/article.ma
+Templates/book-chapter.ma
+Templates/lab-report.ma
+Templates/project-proposal.ma
+Templates/scientific-poster.ma
+Templates/technical-report.ma
+Templates/thesis-chapter.ma
 assets/pipeline.svg
 assets/sample.mp4
 assets/tone.m4a

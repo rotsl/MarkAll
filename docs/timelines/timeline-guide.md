@@ -22,8 +22,7 @@ also be saved as a standalone `.mw` file.
 ```
 ````
 
-The native preview renders the events as a chart. The timeline engine and
-CLI can also parse timeline data.
+The preview shows the events as a chart.
 
 ## Sections and nesting
 

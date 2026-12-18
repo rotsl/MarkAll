@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Papa from 'papaparse';
+import { expressionNames } from './notation.js';
 import { evaluate } from './math.js';
 
 export type PlotType =
@@ -20,6 +21,10 @@ export type PlotType =
 
 export interface PlotConfig {
   type: PlotType;
+  /** Derived series used by the statistical renderers. */
+  observations?: number[][];
+  bins?: boolean;
+  correlationScale?: boolean;
   function?: string;
   parametricX?: string;
   parametricY?: string;
@@ -59,9 +64,9 @@ export function parsePlotBlock(body: string): PlotConfig {
     const val = trimmed.slice(idx + 1).trim();
     switch (key) {
       case 'type': cfg.type = val as PlotType; break;
-      case 'function': cfg.function = val; break;
-      case 'parametric_x': case 'parametricx': cfg.parametricX = val; break;
-      case 'parametric_y': case 'parametricy': cfg.parametricY = val; break;
+      case 'function': cfg.function = expressionNames(val); break;
+      case 'parametric_x': case 'parametricx': cfg.parametricX = expressionNames(val); break;
+      case 'parametric_y': case 'parametricy': cfg.parametricY = expressionNames(val); break;
       case 'domain': cfg.domain = parsePair(val); break;
       case 'range': cfg.range = parsePair(val); break;
       case 'xlabel': cfg.xlabel = val; break;
@@ -101,9 +106,11 @@ export function sampleFunction(cfg: PlotConfig, variables: Map<string, number | 
   const [lo, hi] = cfg.domain ?? [0, 1];
   const samples = cfg.samples ?? 200;
   const pts: Array<[number, number]> = [];
+  const scope = new Map(variables);
   for (let i = 0; i <= samples; i++) {
     const x = lo + ((hi - lo) * i) / samples;
-    const result = evaluate(cfg.function, { variables: new Map([...variables, ['x', x]]) });
+    scope.set('x', x);
+    const result = evaluate(cfg.function, { variables: scope });
     const y = typeof result.value === 'number' ? result.value : Number.NaN;
     pts.push([x, y]);
   }
@@ -122,6 +129,62 @@ export function parseCsvData(body: string): number[][] {
 
 }
 
+// Keep a separate viewport for each mounted interactive figure.
+export interface PlotViewport {
+  x?: [number,number];
+  y?: [number,number];
+  probe?: number;
+}
+
+function extent(lo:number, hi:number, previous?:[number,number]): [number,number] {
+  if (lo===hi) {
+    const delta = Math.abs(lo)*0.05 || 1;
+    lo-=delta; hi+=delta;
+  }
+  if (!previous) return [lo,hi];
+  const span = Math.max(previous[1]-previous[0],hi-lo);
+  return [lo<previous[0]?lo-span*.25:previous[0],hi>previous[1]?hi+span*.25:previous[1]];
+}
+
+function label(n:number):string {
+  if (!n) return '0';
+  return Math.abs(n)>=1e5 || Math.abs(n)<1e-3 ? n.toExponential(2) : String(Number(n.toPrecision(5)));
+}
+
+function ticks(lo:number,hi:number,log=false):number[] {
+  const span = hi-lo;
+  const unit=10**Math.floor(Math.log10(span/5));
+  const step = log && span>=Math.log(10) ? Math.log(10)*Math.ceil(span/(6*Math.log(10)))
+    : unit*([1,2,2.5,5,10].find(n=>n*unit>=span/6) ?? 10);
+  const values:number[]=[];
+  for(let i=0;i<10;i++){
+    const n=(Math.ceil(lo/step-1e-10)+i)*step;
+    if(!Number.isFinite(n) || n>hi+step*1e-10) break;
+    values.push(n);
+  }
+  return values;
+}
+
+function scientificFrame(cfg:PlotConfig):string {
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="760" height="416" viewBox="-56 -10 760 416" role="img" font-family="system-ui,sans-serif" font-size="13" fill="currentColor">'+
+    '<title>'+esc(cfg.title || cfg.type)+'</title>'+
+    '<text x="320" y="14" font-size="16" font-weight="600" text-anchor="middle">'+esc(cfg.title || cfg.type)+'</text>'+
+    '<text x="320" y="382" text-anchor="middle">'+esc(cfg.xlabel || (cfg.type==='box'?'Group':'x'))+(cfg.logX?' (log)':'')+'</text>'+
+    '<text transform="translate(-39 180) rotate(-90)" text-anchor="middle">'+esc(cfg.ylabel || (cfg.type==='box'?'Value':'y'))+(cfg.logY?' (log)':'')+'</text>';
+}
+
+function scientificGrid(axis:'x'|'y',lo:number,hi:number,log=false):string {
+  return ticks(lo,hi,log).map(v=>{
+    const ratio=(v-lo)/(hi-lo);
+    const x=40+560*ratio, y=320-280*ratio;
+    const number=label(log?Math.exp(v):v);
+    const grid=' stroke="currentColor" stroke-opacity="'+(v===0 && !log ? .48 : .15)+'"';
+    return axis==='x'
+      ? '<line x1="'+x+'" x2="'+x+'" y1="40" y2="320"'+grid+'/><text x="'+x+'" y="340" text-anchor="middle">'+number+'</text>'
+      : '<line x1="40" x2="600" y1="'+y+'" y2="'+y+'"'+grid+'/><text x="33" y="'+(y+4)+'" text-anchor="end">'+number+'</text>';
+  }).join('');
+}
+
 function statisticalPlot(cfg:PlotConfig):string {
   const matrix=parseCsvData(cfg.data ?? '');
   const invalid=(message:string)=>plotMessage(640,360,40,message);
@@ -131,14 +194,37 @@ function statisticalPlot(cfg:PlotConfig):string {
     if(row.length!==matrix[0].length || !row.every(Number.isFinite)) return invalid('Invalid numeric row '+(index+1));
   }
   const values=matrix.flat();
-  const min=Math.min(...values), max=Math.max(...values);
+  const min=cfg.correlationScale?-1:Math.min(...values), max=cfg.correlationScale?1:Math.max(...values);
   const ratio=(n:number)=>(n-min)/(max-min || 1);
   const color=cfg.color ?? '#1f77b4';
-  let svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="'+cfg.type+'">';
-  svg+='<text x="320" y="20" text-anchor="middle">'+esc(cfg.title ?? cfg.type)+'</text>';
+  const shade=(v:number)=>cfg.correlationScale
+    ? 'fill="'+(v<0?'#bd5323':'#1677a4')+'" fill-opacity="'+Math.min(1,Math.abs(v))+'"'
+    : 'fill="'+color+'" fill-opacity="'+(.1+.9*ratio(v))+'"';
+  let svg=scientificFrame(cfg);
+  const columns=matrix[0].length;
+  const box=cfg.type==='box', contour=cfg.type==='contour';
+  const stepX=Math.max(1,Math.ceil(columns/12));
+  for(let col=0;col<columns;col+=stepX){
+    const x=40+560*(contour?col/Math.max(columns-1,1):(col+.5)/columns);
+    svg+='<text x="'+x+'" y="331" text-anchor="middle">'+(col+1)+'</text>';
+  }
+  if (!box) {
+    for(let row=0;row<matrix.length;row+=Math.max(1,Math.ceil(matrix.length/10))){
+      const y=50+260*(contour?row/Math.max(matrix.length-1,1):(row+.5)/matrix.length);
+      svg+='<text x="32" y="'+(y+4)+'" text-anchor="end">'+(row+1)+'</text>';
+    }
+    for(let i=0;i<=10;i++){
+      const v=min+(max-min)*i/10;
+      const style=contour?'fill="'+color+'" fill-opacity="'+(.3+.07*i)+'"':shade(v);
+      svg+='<rect x="615" y="'+(290-i*23)+'" width="12" height="23" '+style+'/>';
+      if(i%2===0) svg+='<text x="632" y="'+(305-i*23)+'">'+label(v)+'</text>';
+    }
+  }
   if(cfg.type==='box') {
     const stride=560/matrix[0].length;
-    const y=(v:number)=>310-260*ratio(v);
+    const [lo,hi]=extent(min,max);
+    const y=(v:number)=>320-280*(v-lo)/(hi-lo);
+    svg+=scientificGrid('y',lo,hi);
     for(let col=0;col<matrix[0].length;col++){
       const data=matrix.map(row=>row[col]!).sort((a,b)=>a-b);
       const quantile=(q:number)=>{
@@ -149,6 +235,7 @@ function statisticalPlot(cfg:PlotConfig):string {
       const q1=quantile(.25),q3=quantile(.75), limit=1.5*(q3-q1);
       const inside=data.filter(v=>v>=q1-limit && v<=q3+limit);
       svg+='<g stroke="'+color+'"><path d="M'+x+' '+y(inside[0]!)+' V'+y(inside.at(-1)!)+'"/>';
+      for (const v of [inside[0]!,inside.at(-1)!]) svg+='<line x1="'+(x-w/4)+'" x2="'+(x+w/4)+'" y1="'+y(v)+'" y2="'+y(v)+'"/>';
       svg+='<rect x="'+(x-w/2)+'" y="'+y(q3)+'" width="'+w+'" height="'+(y(q1)-y(q3))+'" fill="white"/>';
       svg+='<path d="M'+(x-w/2)+' '+y(quantile(.5))+' h'+w+'" stroke-width="3"/>';
       for(const v of data) if(v<q1-limit || v>q3+limit) svg+='<circle cx="'+x+'" cy="'+y(v)+'" r="2"/>';
@@ -157,7 +244,8 @@ function statisticalPlot(cfg:PlotConfig):string {
   } else if(cfg.type==='heatmap') {
     const w=560/matrix[0].length,h=260/matrix.length;
     matrix.forEach((row,y)=>row.forEach((v,x)=>{
-      svg+='<rect x="'+(40+w*x)+'" y="'+(50+h*y)+'" width="'+w+'" height="'+h+'" fill="'+color+'" fill-opacity="'+(.1+.9*ratio(v))+'"><title>'+v+'</title></rect>';
+      svg+='<rect x="'+(40+w*x)+'" y="'+(50+h*y)+'" width="'+w+'" height="'+h+'" '+shade(v)+'><title>'+v+'</title></rect>';
+      if(w>58 && h>22) svg+='<text text-anchor="middle" x="'+(40+w*(x+.5))+'" y="'+(54+h*(y+.5))+'" style="paint-order:stroke;stroke:Canvas;stroke-width:3px">'+label(v)+'</text>';
     }));
   } else {
     if(matrix.length<2 || matrix[0].length<2) return invalid('Contour requires at least a 2 by 2 grid');
@@ -180,14 +268,18 @@ function statisticalPlot(cfg:PlotConfig):string {
       if(path) svg+='<path d="'+path+'" stroke="'+color+'" fill="none" stroke-opacity="'+(.3+.07*level)+'"><title>'+z+'</title></path>';
     }
   }
-  return svg+'<text x="40" y="340">Min '+min+' · Max '+max+'</text></svg>';
+  return svg+'<text x="40" y="355">Min '+label(min)+' · Max '+label(max)+'</text></svg>';
 }
 
 /** Build a minimal SVG rendering of a function plot. Vector-only. */
-export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | boolean>): string {
+export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | boolean>, viewport?:PlotViewport): string {
   const width = 640;
   const height = 360;
   const margin = 40;
+  for (const [limits,log] of [[cfg.range,cfg.logY],[cfg.domain,false]] as const) {
+    if (limits && (!limits.every(Number.isFinite) || limits[0]>=limits[1] || (log && limits[0]<=0)))
+      return plotMessage(width,height,margin,'Invalid plot limits');
+  }
   if (cfg.color && !/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(cfg.color)) {
     return plotMessage(width, height, margin, 'Invalid plot color: expected a hexadecimal color.');
   }
@@ -204,9 +296,12 @@ export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | 
     const [lo,hi] = cfg.domain ?? [0,2*Math.PI];
     const samples = cfg.samples ?? 200;
     pts = [];
+    const scope = new Map(variables);
+    const value = (expression:string) => Number(evaluate(expression,{variables:scope}).value);
     for (let i=0; i<=samples; i++) {
       const t = lo+(hi-lo)*i/samples;
-      const value = (expression:string) => Number(evaluate(expression,{variables:new Map([...variables ?? [],['t',t],['x',t]])}).value);
+      scope.set('x', t);
+      scope.set('t', t);
       if (cfg.type==='polar') {
         const radius = value(cfg.function ?? '1');
         pts.push([radius*Math.cos(t),radius*Math.sin(t)]);
@@ -220,7 +315,7 @@ export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | 
     const step = (Math.max(...values)-min || 1)/bins;
     const counts = Array<number>(bins).fill(0);
     for (const v of values) counts[Math.min(bins-1,Math.floor((v-min)/step))]!++;
-    return renderPlotSvg({...cfg,type:'bar',range:[0,Math.max(...counts)],data:counts.map((n,i)=>[min+step*i,n].join(',')).join('\n')},variables);
+    return renderPlotSvg({...cfg,type:'bar',bins:true,xlabel:cfg.xlabel??'Value',ylabel:cfg.ylabel??'Frequency',range:cfg.range??[0,Math.max(...counts)],data:counts.map((n,i)=>[min+step*(i+.5),n].join(',')).join('\n')},variables);
   } else if (cfg.type === 'function') {
     pts = sampleFunction(cfg, variables);
   } else if (['scatter', 'line', 'bar'].includes(cfg.type)) {
@@ -251,10 +346,52 @@ export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | 
   }
   const xs = cleanPts.map((p) => p[0]);
   const ys = cleanPts.map((p) => p[1]);
-  const xMin = cfg.logX ? Math.min(...xs.map(Math.log)) : Math.min(...xs);
-  const xMax = cfg.logX ? Math.max(...xs.map(Math.log)) : Math.max(...xs);
-  const yMin = cfg.range ? (cfg.logY ? Math.log(cfg.range[0]) : cfg.range[0]) : Math.min(...ys.map((y) => (cfg.logY ? Math.log(y) : y)));
-  const yMax = cfg.range ? (cfg.logY ? Math.log(cfg.range[1]) : cfg.range[1]) : Math.max(...ys.map((y) => (cfg.logY ? Math.log(y) : y)));
+  if(cfg.observations) {
+    for(const [x,y] of cfg.observations) {
+      if(x===undefined || y===undefined || (cfg.logX && x<=0) || (cfg.logY && y<=0)) continue;
+      xs.push(x); ys.push(y);
+    }
+  }
+  const horizontal=cfg.logX?xs.map(Math.log):xs;
+  const vertical=cfg.logY?ys.map(Math.log):ys.slice();
+  let left=Math.min(...horizontal),right=Math.max(...horizontal);
+  if(cfg.type==='scatter' || cfg.observations){
+    const pad=(right-left)*.035;
+    left-=pad; right+=pad;
+  }
+  if(cfg.type==='bar'){
+    const pad=(right-left)/(2*Math.max(1,xs.length-1)) || .5;
+    left-=pad; right+=pad;
+    if(!cfg.logY) vertical.push(0);
+  }
+  if(cfg.errorBars && cfg.data){
+    const rows=parseCsvData(cfg.data);
+    const names=Papa.parse<string[]>(cfg.data,{delimiter:',',preview:1}).data[0] ?? [];
+    const col=names.includes(cfg.errorBars)?names.indexOf(cfg.errorBars):parseIntSafe(cfg.errorBars);
+    if(!Number.isInteger(col)) return plotMessage(width,height,margin,'Unknown error bar column');
+    for(const row of rows){
+      if(!Number.isFinite(row[1])) continue;
+      const delta=row[col]!;
+      if(!Number.isFinite(delta)||delta<0 || (cfg.logY && row[1]!<=delta))
+        return plotMessage(width,height,margin,'Invalid error bar');
+      for(const v of [row[1]!-delta,row[1]!+delta]) vertical.push(cfg.logY?Math.log(v):v);
+    }
+  }
+  if((cfg.type==='scatter'||cfg.observations) && !cfg.range){
+    const low=vertical.reduce((a,b)=>Math.min(a,b)), high=vertical.reduce((a,b)=>Math.max(a,b));
+    const pad=(high-low)*.04;
+    vertical.push(low-pad,high+pad);
+  }
+  // Include a nearby physical zero before retaining the live scale. Small
+  // positive tails must not trigger an artificial negative axis on a drag.
+  if (viewport && !cfg.range && !cfg.logY) {
+    const low=vertical.reduce((a,b)=>Math.min(a,b)), high=vertical.reduce((a,b)=>Math.max(a,b));
+    if (low>=0 && low<high*.05 || high<=0 && high>low*.05) vertical.push(0);
+  }
+  const [xMin,xMax]=extent(left,right,viewport?.x);
+  const [yMin,yMax]=cfg.range ? cfg.range.map(n=>cfg.logY?Math.log(n):n) as [number,number]
+    : extent(vertical.reduce((a,b)=>Math.min(a,b)),vertical.reduce((a,b)=>Math.max(a,b)),viewport?.y);
+  if(viewport){viewport.x=[xMin,xMax];viewport.y=[yMin,yMax];}
   const xScale = (x: number) => {
     const v = cfg.logX ? Math.log(x) : x;
     return margin + ((v - xMin) / (xMax - xMin || 1)) * (width - 2 * margin);
@@ -263,22 +400,28 @@ export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | 
     const v = cfg.logY ? Math.log(y) : y;
     return height - margin - ((v - yMin) / (yMax - yMin || 1)) * (height - 2 * margin);
   };
-  const path = cleanPts
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xScale(p[0]).toFixed(2)},${yScale(p[1]).toFixed(2)}`)
-    .join(' ');
-  const color = cfg.color ?? '#1f77b4';
-  let svg = `<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n`;
-  svg += `<rect x="${margin}" y="${margin}" width="${width - 2 * margin}" height="${height - 2 * margin}" fill="none" stroke="#333"/>\n`;
-  if (dataWarning) svg += `<text x="${margin}" y="${height - 20}">${esc(dataWarning)}</text>\n`;
-  if (cfg.title) svg += `<text x="${width / 2}" y="${margin / 2}" text-anchor="middle">${esc(cfg.title)}</text>\n`;
-  if (cfg.xlabel) svg += `<text x="${width / 2}" y="${height - 8}" text-anchor="middle">${esc(cfg.xlabel)}</text>\n`;
-  if (cfg.ylabel) svg += `<text x="12" y="${height / 2}" text-anchor="middle" transform="rotate(-90 12 ${height / 2})">${esc(cfg.ylabel)}</text>\n`;
-  // A changing multiplier can leave the normalised SVG path identical.
-  // Expose the actual bounds on interactive curves, including log axes.
-  if (variables?.size && ['function', 'polar', 'parametric'].includes(cfg.type)) {
-    const tick = (v: number, log?: boolean) => Number((log ? Math.exp(v) : v).toPrecision(5));
-    svg += '<text x="40" y="34" font-size="11">y ' + tick(yMin, cfg.logY) + ' … ' + tick(yMax, cfg.logY) + '</text>';
-    svg += '<text x="600" y="335" text-anchor="end" font-size="11">x ' + tick(xMin, cfg.logX) + ' … ' + tick(xMax, cfg.logX) + '</text>';
+  let move=true;
+  const path = pts.map(([x,y])=>{
+    const a=xScale(x), b=yScale(y);
+    if(!Number.isFinite(a)||!Number.isFinite(b)){move=true;return '';}
+    const command=move?'M':'L';
+    move=false;
+    return command+a.toFixed(2)+','+b.toFixed(2);
+  }).join(' ');
+  const color=cfg.color ?? '#217bb2';
+  let svg=scientificFrame(cfg)+scientificGrid('x',xMin,xMax,cfg.logX)+scientificGrid('y',yMin,yMax,cfg.logY);
+  svg+='<rect x="40" y="40" width="560" height="280" fill="none" stroke="currentColor" stroke-opacity=".55"/>';
+  if(dataWarning) svg+='<text x="40" y="361">'+esc(dataWarning)+'</text>';
+  if(viewport){
+    const lo=Math.min(...ys),hi=Math.max(...ys);
+    svg+='<text x="600" y="30" text-anchor="end" font-size="11">y '+label(lo)+' … '+label(hi)+'</text>';
+  }
+  svg+='<svg x="40" y="40" width="560" height="280" viewBox="40 40 560 280" overflow="hidden">';
+  if (cfg.observations) {
+    for(const [x,y] of cfg.observations) {
+      if(x===undefined || y===undefined || (cfg.logX && x<=0) || (cfg.logY && y<=0)) continue;
+      svg+='<circle cx="'+xScale(x)+'" cy="'+yScale(y)+'" r="3.5" fill="currentColor" fill-opacity=".68"/>';
+    }
   }
   if (cfg.type === 'scatter' && cfg.marker !== 'none') {
     for (const [x, y] of cleanPts) {
@@ -291,8 +434,8 @@ export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | 
   } else if (cfg.type === 'scatter') {
     // Marker display disabled.
   } else if (cfg.type === 'bar') {
-    const barWidth = Math.min(30, (width - 2 * margin) / cleanPts.length * 0.7);
-    const baseline = yScale(Math.max(Math.min(0, yMax), yMin));
+    const barWidth = cfg.bins ? 560/cleanPts.length : Math.min(36,560/cleanPts.length*0.7);
+    const baseline = cfg.logY ? 320 : yScale(Math.max(Math.min(0, yMax), yMin));
     for (const [x, y] of cleanPts) {
       const top = yScale(y);
       svg += `<rect x="${(xScale(x) - barWidth / 2).toFixed(2)}" y="${Math.min(top, baseline).toFixed(2)}" width="${barWidth.toFixed(2)}" height="${Math.abs(top - baseline).toFixed(2)}" fill="${esc(color)}"/>\n`;
@@ -311,15 +454,26 @@ export function renderPlotSvg(cfg: PlotConfig, variables?: Map<string, number | 
         const y = row[1] ?? Number.NaN;
         const err = row[errCol] ?? Number.NaN;
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(err)) continue;
+        if ((cfg.logX && x<=0) || (cfg.logY && y<=err)) continue;
         const cx = xScale(x);
-        const cy = yScale(y);
-        svg += `<line x1="${cx.toFixed(2)}" y1="${yScale(y - err).toFixed(2)}" x2="${cx.toFixed(2)}" y2="${yScale(y + err).toFixed(2)}" stroke="${color}" stroke-width="1"/>\n`;
-        svg += `<line x1="${(cx - 3).toFixed(2)}" y1="${yScale(y - err).toFixed(2)}" x2="${(cx + 3).toFixed(2)}" y2="${yScale(y - err).toFixed(2)}" stroke="${color}" stroke-width="1"/>\n`;
-        svg += `<line x1="${(cx - 3).toFixed(2)}" y1="${yScale(y + err).toFixed(2)}" x2="${(cx + 3).toFixed(2)}" y2="${yScale(y + err).toFixed(2)}" stroke="${color}" stroke-width="1"/>\n`;
+        svg += `<line class="error-bar" x1="${cx.toFixed(2)}" y1="${yScale(y - err).toFixed(2)}" x2="${cx.toFixed(2)}" y2="${yScale(y + err).toFixed(2)}" stroke="${color}" stroke-width="1"/>\n`;
+        svg += `<line class="error-bar" x1="${(cx - 3).toFixed(2)}" y1="${yScale(y - err).toFixed(2)}" x2="${(cx + 3).toFixed(2)}" y2="${yScale(y - err).toFixed(2)}" stroke="${color}" stroke-width="1"/>\n`;
+        svg += `<line class="error-bar" x1="${(cx - 3).toFixed(2)}" y1="${yScale(y + err).toFixed(2)}" x2="${(cx + 3).toFixed(2)}" y2="${yScale(y + err).toFixed(2)}" stroke="${color}" stroke-width="1"/>\n`;
       }
     }
   }
-  svg += '</svg>\n';
+  svg+='</svg>';
+  if (cfg.type==='function' && cfg.function && viewport?.probe!==undefined) {
+    const x=viewport.probe;
+    const y=Number(evaluate(cfg.function,{variables:new Map([...variables??[],['x',x]])}).value);
+    const px=xScale(x),py=yScale(y);
+    if(px>=40 && px<=600 && py>=40 && py<=320){
+      svg+='<line x1="'+px+'" x2="'+px+'" y1="'+py+'" y2="320" stroke="currentColor" stroke-dasharray="4 3"/>'+
+        '<circle class="probe" cx="'+px+'" cy="'+py+'" r="5" fill="#d65a17" stroke="currentColor"/>'+
+        '<text x="40" y="30" font-size="11">x = '+label(x)+'   f(x) = '+label(y)+'</text>';
+    }
+  }
+  svg += '</svg>';
   return svg;
 }
 
@@ -344,12 +498,12 @@ function researchPlot(cfg:PlotConfig):string {
   if(!rows.length || rows.length>50000 || rows.some(row=>row.length!==rows[0]!.length || !row.every(Number.isFinite)))
     return error('Expected 1 to 50000 complete numeric rows.');
   const draw=(data:number[][],type:PlotType,xlabel:string,ylabel:string,range?:[number,number])=>
-    renderPlotSvg({...cfg,type,data:data.map(r=>r.join(',')).join('\n'),range:cfg.range??range,
+    renderPlotSvg({...cfg,type,correlationScale:cfg.type==='correlation',observations:cfg.type==='regression'?rows:undefined,data:data.map(r=>r.join(',')).join('\n'),range:cfg.range??range,
       xlabel:cfg.xlabel??xlabel,ylabel:cfg.ylabel??ylabel,title:cfg.title??cfg.type});
   const xs=rows.map(r=>r[0]!);
   const mean=(values:number[])=>values.reduce((a,b)=>a+b,0)/values.length;
   if(cfg.type==='confusion-matrix') {
-    if(rows.length!==rows[0]!.length || rows.some(row=>row.some(n=>n<0))) return error('Expected a square matrix of nonnegative counts.');
+    if(rows.length!==rows[0]!.length || rows.some(row=>row.some(n=>n<0 || !Number.isInteger(n)))) return error('Expected a square matrix of nonnegative counts.');
     return draw(rows,'heatmap','Predicted','Actual');
   }
   if(cfg.type==='density' || cfg.type==='ecdf') {
@@ -378,6 +532,7 @@ function researchPlot(cfg:PlotConfig):string {
       const norm=Math.sqrt(values.reduce((s,v)=>s+(v-m)**2,0));
       return values.map(v=>(v-m)/norm);
     });
+    if(columns.some(col=>!col.every(Number.isFinite))) return error('Correlation is undefined for a constant variable.');
     return draw(columns.map(a=>columns.map(b=>a.reduce((s,v,i)=>s+v*b[i]!,0))),'heatmap','Variable','Variable');
   }
   if(cfg.type==='roc'||cfg.type==='precision-recall') {
@@ -399,5 +554,9 @@ function researchPlot(cfg:PlotConfig):string {
   const slope=rows.reduce((s,r)=>s+(r[0]!-mx)*(r[1]!-my),0)/variance;
   const fitted=(x:number)=>my+slope*(x-mx);
   if(cfg.type==='residual') return draw(rows.map(r=>[fitted(r[0]!),r[1]!-fitted(r[0]!)]),'scatter','Fitted','Residual');
-  return draw([Math.min(...xs),Math.max(...xs)].map(x=>[x,fitted(x)]),'line','x','Linear fit');
+  const total=rows.reduce((s,r)=>s+(r[1]!-my)**2,0);
+  const residual=rows.reduce((s,r)=>s+(r[1]!-fitted(r[0]!))**2,0);
+  const summary='n = '+rows.length+'   slope = '+label(slope)+'   R² = '+(total?label(1-residual/total):'undefined');
+  return draw([Math.min(...xs),Math.max(...xs)].map(x=>[x,fitted(x)]),'line','x','y')
+    .replace('</title>', '</title><text x="600" y="31" text-anchor="end" font-size="11">'+summary+'</text>');
 }

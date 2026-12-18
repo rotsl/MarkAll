@@ -6,7 +6,45 @@ import SwiftUI
 /// The macOS application entry point. On iOS, the entry point is
 /// `MarkAllIOSApp` in `App/iOS/`.
 #if os(macOS)
+#if MARKALL_RUST
+@_cdecl("markall_editor")
+@MainActor func startEditor(_ directory: UnsafePointer<CChar>, _ path: UnsafePointer<CChar>) {
+    let resources = URL(fileURLWithPath:String(cString:directory))
+    EditorResources.directory = resources
+    _ = NotificationCenter.default.addObserver(forName:NSApplication.willTerminateNotification,
+                                                object:nil,queue:.main) { _ in
+        try? FileManager.default.removeItem(at:resources)
+    }
+    let argument = String(cString:path)
+    if !argument.isEmpty {
+        EditorResources.initialURL = URL(fileURLWithPath:argument).standardizedFileURL
+    }
+    NSApplication.shared.setActivationPolicy(.regular)
+    // DocumentGroup otherwise opens a startup file picker on a bare Cargo launch.
+    _ = NotificationCenter.default.addObserver(forName:NSApplication.didFinishLaunchingNotification,
+                                                object:nil,queue:.main) { _ in
+        DispatchQueue.main.async {
+            guard NSDocumentController.shared.documents.isEmpty else { return }
+            for case let panel as NSOpenPanel in NSApp.windows where panel.isVisible && panel.sheetParent == nil {
+                panel.cancel(nil)
+            }
+            // Cancelling the startup panel normally creates an untitled document.
+            // Give AppKit time to register it before falling back on other systems.
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.35) {
+                if NSDocumentController.shared.documents.isEmpty {
+                    NSDocumentController.shared.newDocument(nil)
+                }
+            }
+        }
+    }
+    MarkAllApp.main()
+}
+#else
 @main
+enum ApplicationEntry {
+    @MainActor static func main() { MarkAllApp.main() }
+}
+#endif
 struct MarkAllApp: App {
     @FocusedValue(\.accessibleList) private var accessibleList
     @FocusedValue(\.markAllMode) private var mode
@@ -19,6 +57,11 @@ struct MarkAllApp: App {
                 .environmentObject(workspace)
         }
         .commands {
+            #if MARKALL_RUST
+            CommandGroup(after: .appInfo) {
+                Link("Fund Me",destination:URL(string:"https://github.com/sponsors/rotsl")!)
+            }
+            #endif
             CommandGroup(after: .newItem) {
                 Button("Open Workspace…") { openWorkspace() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])

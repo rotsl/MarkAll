@@ -146,3 +146,16 @@ path = ["Examples/assets/*.mp4", "Examples/assets/*.m4a"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Rohan R"
 SPDX-License-Identifier = "Apache-2.0"
+
+# Keep example metadata outside the editable documents.
+[[annotations]]
+path = ["Examples/*.html", "Examples/catalog.txt", "Examples/references.bib"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Rohan R"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "Examples/custom.csl"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Citation Style Language contributors (authors listed in the file)"
+SPDX-License-Identifier = "CC-BY-SA-3.0"

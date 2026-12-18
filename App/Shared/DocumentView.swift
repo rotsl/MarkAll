@@ -15,6 +15,10 @@ struct DocumentView: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("themeName") private var themeName = "system"
     @State private var showSearch = false
+    #if os(macOS)
+    @State private var showIndex=false
+    #endif
+    @State private var showGlossary=false
     @State private var showPreferences = false
     @State private var showAlternatives = false
     @AppStorage("editorFontSize") private var fontSize: Double = 14
@@ -27,6 +31,9 @@ struct DocumentView: View {
     @State private var pendingCommand: (() -> Void)?
     @State private var commandSearch = ""
     @State private var pickingTemplate = false
+    @State private var choosingFiles = false
+    @State private var pendingLink: String?
+    @State private var pendingMedia: String?
     @State private var pickingMedia = false
     @State private var mediaError: String?
     @State private var mode: ViewMode = .split
@@ -85,11 +92,29 @@ struct DocumentView: View {
             Divider()
             HStack(spacing:0) {
                 if showingFiles && !isCompact {
+                    #if MARKALL_RUST
+                    StudioFiles(store:workspace,current:fileURL,select:openFile).frame(width:214)
+                    #else
                     WorkspaceFiles(store:workspace,select:openFile).frame(width:240)
+                    #endif
                     Divider()
                 }
                 content
             }
+            #if MARKALL_RUST
+            Divider()
+            if mode == .split || mode == .preview || mode == .plot {
+                StudioSliders(state:previewState)
+            }
+            HStack {
+                Text(fileURL?.lastPathComponent ?? "Untitled")
+                Text(" / ")
+                Text(workspace.rootURL?.lastPathComponent ?? "Local workspace")
+                Spacer()
+                Text(previewState.ready ? "Preview ready" : "Updating preview…")
+            }.font(.system(.caption,design:.monospaced)).foregroundStyle(.secondary)
+                .padding(.horizontal,16).frame(height:30)
+            #endif
             if isCompact { compactNavigation }
         }
         .sheet(isPresented:Binding(get:{ showingFiles && isCompact },set:{ showingFiles=$0 })) {
@@ -102,18 +127,27 @@ struct DocumentView: View {
         .onChange(of:previewState.link) { _, path in
             guard let path else { return }
             previewState.link=nil
-            if let target=DocumentAssets.resolve(path,beside:fileURL,workspace:workspace.rootURL) {
+            if path.hasPrefix("markall-media:") {
+                let raw=String(path.dropFirst("markall-media:".count))
+                chooseMedia(raw)
+                return
+            }
+            if let target=DocumentAssets.resolve(path,beside:fileURL,workspace:workspace.rootURL,permitted:workspace.permittedFiles) {
                 openFile(target)
+            } else if DocumentAssets.reference(path).hasPrefix("/") || DocumentAssets.reference(path).hasPrefix("file:///") {
+                pendingMedia = nil
+                pendingLink = path
+                choosingFiles = true
             } else if !path.contains("/"), let match=workspace.documents.first(where:{
                 $0.title.caseInsensitiveCompare(path) == .orderedSame ||
                 $0.url.deletingPathExtension().lastPathComponent.caseInsensitiveCompare(path) == .orderedSame
             }) { openFile(match.url) }
             else { mediaError="File not found in the workspace: \(path)" }
         }
-        .onChange(of:workspace.rootURL) { _, _ in showingFiles = !isCompact }
+        .onChange(of:workspace.rootURL) { _, _ in showingFiles = !isCompact; previewState.replacements = [:] }
         .background {
             if mode == .source || mode == .graph {
-                RendererView(source: $document.source, fileURL: fileURL, workspaceURL: workspace.rootURL, mode: "preview", theme: resolvedTheme.rawValue, previewState: previewState)
+                RendererView(source: $document.source, fileURL: fileURL, workspaceURL: workspace.rootURL, permitted: workspace.permittedFiles, mode: "preview", theme: resolvedTheme.rawValue, previewState: previewState)
                     .frame(width: 760, height: 960).hidden().accessibilityHidden(true)
             }
         }
@@ -122,6 +156,12 @@ struct DocumentView: View {
                 .keyboardShortcut("p", modifiers: [.command,.shift])
                 .frame(width:0,height:0).clipped().accessibilityHidden(true)
         }
+        #if os(macOS)
+        .sheet(isPresented:$showIndex) {
+            if let root=workspace.rootURL { AssistantSettings(index:AssistantIndex(root:root)) }
+        }
+        #endif
+        .sheet(isPresented:$showGlossary) { SyntaxGlossary(source:document.source) }
         .sheet(isPresented:$showPreferences) {
             NavigationStack {
                 PreferencesView()
@@ -162,6 +202,25 @@ struct DocumentView: View {
                 mode = .source
             }
         }
+        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
+            defer { pendingLink = nil; pendingMedia = nil }
+            do {
+                let selected=try result.get()
+                if let path=pendingMedia, let file=selected.first {
+                    approveMedia(path,file)
+                    return
+                }
+                workspace.permitFiles(selected)
+                if let path = pendingLink {
+                    guard let file = DocumentAssets.resolve(path, beside:fileURL, workspace:workspace.rootURL,
+                                                            permitted:workspace.permittedFiles) else {
+                        mediaError = "Select the file referenced by \(path)."
+                        return
+                    }
+                    openFile(file)
+                }
+            } catch { mediaError = error.localizedDescription }
+        }
         .fileImporter(isPresented: $pickingMedia, allowedContentTypes: [.image,.audio,.movie,.pdf]) { result in
             do {
                 let url = try result.get()
@@ -196,13 +255,48 @@ struct DocumentView: View {
                 previewState.ready = false
             }
         }
-        .onChange(of: themeName) { _, _ in previewState.ready = false }
         .onReceive(NotificationCenter.default.publisher(for: .cycleTheme)) { _ in
             let themes = AppearanceTheme.allCases
             let current = AppearanceTheme(rawValue: themeName) ?? .system
             themeName = themes[(themes.firstIndex(of: current)! + 1) % themes.count].rawValue
         }
         .preferredColorScheme((AppearanceTheme(rawValue: themeName) ?? .system).colorScheme)
+    }
+
+    private func chooseMedia(_ raw:String) {
+        let path=DocumentAssets.reference(raw)
+        guard path.hasPrefix("/") || path.hasPrefix("file:///") else { return }
+        #if os(macOS)
+        let file=URL(fileURLWithPath:path.hasPrefix("file:///") ? String(path.dropFirst(7)) : path)
+        let panel=NSOpenPanel()
+        panel.message="Choose \(file.lastPathComponent) to display it in the preview."
+        panel.prompt="Allow"
+        panel.directoryURL=file.deletingLastPathComponent()
+        panel.canChooseDirectories=false
+        panel.allowsMultipleSelection=false
+        panel.begin { result in
+            if result == .OK, let selected=panel.url { approveMedia(raw,selected) }
+        }
+        #else
+        pendingLink=nil
+        pendingMedia=raw
+        choosingFiles=true
+        #endif
+    }
+
+    private func approveMedia(_ raw:String, _ file:URL) {
+        let expected=URL(fileURLWithPath:DocumentAssets.reference(raw)).lastPathComponent
+        guard file.lastPathComponent == expected else {
+            mediaError="Choose \(expected) to resolve this reference."
+            return
+        }
+        workspace.permitFiles([file])
+        let resolved=file.standardizedFileURL.resolvingSymlinksInPath()
+        guard workspace.permittedFiles.contains(resolved) else {
+            mediaError="Cannot read \(expected)."
+            return
+        }
+        previewState.replacements[raw]=resolved
     }
 
     private func findInDocument() {
@@ -223,6 +317,7 @@ struct DocumentView: View {
     private var paletteActions: [(String, () -> Void)] {
         [
             ("Find and Replace", findInDocument),
+            ("Syntax glossary", { showGlossary=true }),
             ("Workspace Files", { showingFiles.toggle() }),
             ("Accessible Lists", { showAlternatives=true }),
             ("Preferences", { showPreferences=true }),
@@ -256,7 +351,7 @@ struct DocumentView: View {
             case .split:
                 splitView
             case .graph:
-                GraphView(workspace: workspace)
+                GraphView(workspace: workspace, open: { url in mode = .split; openFile(url) })
             }
     }
 
@@ -297,9 +392,14 @@ struct DocumentView: View {
     private func pane<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 0) {
             HStack {
+                #if MARKALL_RUST
+                Text(title == "Preview" ? "LIVE PREVIEW" : title.uppercased())
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                #else
                 Label(title, systemImage: symbol)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
+                #endif
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -313,8 +413,16 @@ struct DocumentView: View {
 
     private var preview: some View {
         ZStack {
-            RendererView(source: $document.source, fileURL: fileURL, workspaceURL: workspace.rootURL, mode: mode.rawValue, theme: resolvedTheme.rawValue, previewState: previewState)
+            RendererView(source: $document.source, fileURL: fileURL, workspaceURL: workspace.rootURL, permitted: workspace.permittedFiles, mode: mode.rawValue, theme: resolvedTheme.rawValue, previewState: previewState)
             if document.source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                #if MARKALL_RUST
+                StudioWelcome(start:{
+                    insertExample("```slider\na: 1..6 step 0.1\n```\n\n```plot\nfunction: sin(a*x)\ndomain: [-6,6]\nrange: [-1,1]\ntitle: Frequency\n```")
+                },browse:{
+                    showingFiles=true
+                    RustStudio.choose(.workspace,store:workspace,select:openFile)
+                },commands:{ commandSearch=""; palette=true })
+                #else
                 VStack(spacing: 10) {
                     Image(systemName: "doc.text")
                         .font(.system(size: 32))
@@ -330,6 +438,7 @@ struct DocumentView: View {
                 .frame(maxWidth: 340)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
                 .allowsHitTesting(false)
+                #endif
             }
         }
     }
@@ -345,8 +454,23 @@ struct DocumentView: View {
 
     private var toolbar: some View {
         HStack(spacing: 8) {
+            #if MARKALL_RUST
+            Button("Commands",systemImage:"command") { commandSearch=""; palette=true }.help("Commands (⇧⌘P)")
+            #endif
             Button("Workspace Files", systemImage:"sidebar.left") { showingFiles.toggle() }
                 .help("Show workspace files")
+            #if !MARKALL_RUST
+            ShortcutMenu(source:document.source,url:fileURL)
+            Link(destination:URL(string:"https://github.com/sponsors/rotsl")!) {
+                Label("Fund Me",systemImage:"heart")
+            }.help("Fund Me on GitHub")
+            #endif
+            #if os(macOS)
+            if workspace.rootURL != nil {
+                Button("Workspace index",systemImage:"doc.text.magnifyingglass") { showIndex=true }
+                    .help("Manage the optional Codex or Claude workspace index")
+            }
+            #endif
             Button("Find and Replace",systemImage:"magnifyingglass") {
                 findInDocument()
             }.help("Find and replace in this document")
@@ -365,6 +489,9 @@ struct DocumentView: View {
             }
             Spacer()
             Menu {
+                #if os(macOS)
+                Button("Workspace index…") { showIndex=true }.disabled(workspace.rootURL == nil)
+                #endif
                 Button("Preferences…") { showPreferences=true }
                 Button("Accessible Lists") { showAlternatives=true }
                 Toggle("PDF Page Numbers",isOn:$pageNumbers)
@@ -379,18 +506,24 @@ struct DocumentView: View {
             .help("Choose a theme")
             ExportMenu(preview: previewState, name: fileURL?.deletingPathExtension().lastPathComponent ?? "Untitled",
                        workspace: workspace)
-            #if os(macOS)
             Button {
                 if let webView = previewState.webView {
+                    #if os(macOS)
                     webView.printOperation(with: NSPrintInfo.shared).run()
+                    #else
+                    let printer = UIPrintInteractionController.shared
+                    printer.printFormatter = webView.viewPrintFormatter()
+                    printer.present(from:webView.bounds,in:webView,animated:true)
+                    #endif
                 }
             } label: {
                 Label("Print or Save PDF", systemImage: "printer")
             }
             .disabled(!previewState.ready || previewState.webView == nil || (mode != .preview && mode != .split))
             .help("Open the print dialog to print or save a PDF")
-            #endif
             Menu {
+                Button("Syntax glossary…") { showGlossary=true }
+                Divider()
                 Link("MarkAll syntax", destination: URL(string: "https://rotsl.automatorpi.uk/MarkAll/reference/markall-syntax/")!)
                 Link("Markdown syntax", destination: URL(string: "https://rotsl.automatorpi.uk/MarkAll/reference/markdown-syntax/")!)
                 Link("Markwhen compatibility", destination: URL(string: "https://rotsl.automatorpi.uk/MarkAll/reference/markwhen-compatibility/")!)
@@ -401,6 +534,7 @@ struct DocumentView: View {
             Menu {
                 Button("New from Template…") { pickingTemplate = true }
                     .disabled(!document.source.isEmpty)
+                Button("Allow External Files…") { pendingLink = nil; pendingMedia = nil; choosingFiles = true }
                 Button("Insert Image or Media…") { pickingMedia = true }
                     .disabled(fileURL == nil)
                 Button("Equation") {
@@ -444,7 +578,7 @@ struct DocumentView: View {
 
     private var compactNavigation: some View {
         HStack {
-            ForEach([ViewMode.source, .split, .preview, .graph]) { item in
+            ForEach([ViewMode.source, .split, .preview, .plot, .graph]) { item in
                 navigationButton(item)
             }
         }
@@ -458,7 +592,7 @@ struct DocumentView: View {
             VStack(spacing: 4) {
                 Image(systemName: item.symbol)
                     .font(.title3)
-                Text(item == .preview ? "Preview" : item.label)
+                Text(item == .preview ? "Preview" : item == .plot ? "Plot" : item.label)
                     .font(.caption)
             }
             .frame(maxWidth: .infinity)
@@ -489,17 +623,28 @@ struct SourceEditor: View {
                     TextEditor(text:$text)
                 }
             }
+                .modifier(SuggestedSource(text:$text))
                 .accessibilityLabel("Document source")
                  .font(.custom(face,fixedSize:fontSize * scale))
                 .lineSpacing(fontSize * scale * (lineHeight-1))
                 .scrollContentBackground(.hidden)
+                #if MARKALL_RUST
+                .foregroundStyle(themeName == "system" ? RustStudio.mint : theme.foreground)
+                .background(themeName == "system" ? RustStudio.ink : theme.background)
+                .tint(RustStudio.green)
+                #else
                 .foregroundStyle(theme.foreground)
                 .background(theme.background)
+                #endif
                 .padding(8)
             if text.isEmpty {
                 Text("Start writing here…\n\nUse Insert to add an equation, diagram, chart, or table.")
                     .font(.system(.body, design: .monospaced))
+                    #if MARKALL_RUST
+                    .foregroundStyle(themeName == "system" ? RustStudio.mint.opacity(0.65) : theme.foreground.opacity(0.65))
+                    #else
                     .foregroundStyle(.tertiary)
+                    #endif
                     .padding(.leading, 14)
                     .padding(.top, 16)
                     .allowsHitTesting(false)

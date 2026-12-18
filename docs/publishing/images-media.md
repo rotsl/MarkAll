@@ -34,8 +34,13 @@ Use an inline attribute list to set width, alignment, and a caption:
 ```
 
 Open the workspace that contains the document and its assets. The preview
-accepts relative paths, absolute paths and local `file:///` URLs inside
+accepts relative paths, absolute paths and local file URLs inside
 that workspace. A link through a symlink to an outside file stays blocked.
+For an absolute path outside this folder, choose **Insert → Allow External Files**
+and select the referenced files. MarkAll refreshes the preview and leaves
+the originals in place. Opening a different workspace or quitting the app
+clears these permissions. Select the files again when you return.
+
 Use relative paths when moving a project between Mac and iPad.
 
 ## Captions and figure numbering

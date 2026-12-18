@@ -29,18 +29,3 @@ June 2026?"
 Filters combine with AND. To find documents that cite @smith2020 and are
 tagged `physics`, apply a citation filter for `smith2020` and a tag filter
 for `physics`. To find orphans, apply a "no incoming linksTo" filter.
-
-## Saving configurations
-
-Save the current filter and layout as a named configuration. Saved
-configurations appear in the sidebar and can be recalled with a click.
-
-## Programmatic access
-
-The `markall graph` command emits the full graph as JSON or GraphML. Pipe
-it through `jq` or another tool to apply your own filters:
-
-```sh
-markall graph ./workspace --format json \
-  | jq '.nodes[] | select(.type == "document") | .label'
-```

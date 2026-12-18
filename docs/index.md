@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 
 # MarkAll
 
+[Version 0.2.0](release-notes.md) · [Downloads](#downloads)
+
 > Everything in plain text.
 
 MarkAll edits plain text on macOS, iPadOS and iOS. Open a Markdown file,
@@ -21,7 +23,7 @@ together, choose a portable package.
 ## Rust and Homebrew for Apple silicon
 
 On an M-series Mac, try **MarkAll Rust** for split-view writing and live
-function plots. Choose **Example** to explore a decay curve with a slider.
+function plots. Open **02 Live model** in the example workspace to move a slider.
 See the [Cargo instructions and Homebrew packages](installation/macos.md#rust-and-homebrew-for-apple-silicon).
 
 ## Example workspace
@@ -36,6 +38,12 @@ to save an editable copy in a folder you choose.
 
 ## Where to start
 
+Try [workspace indexing, Apple Shortcuts and the widget](automation.md) with **18 Workspace index and shortcuts**. In the full Rust editor, choose **Try a live curve** in a blank preview or press Shift-Command-P to find a command.
+
+**Fund Me** opens [GitHub Sponsors](https://github.com/sponsors/rotsl).
+
+Open the [syntax glossary](reference/syntax-glossary.md) to find a block, equation or plot type. Try **15 Typing and media** in the example workspace.
+
 - New to MarkAll? Read the [getting started guide](getting-started.md).
 - Want the file format? See the [MarkAll syntax reference](reference/markall-syntax.md).
 - Exploring timeline syntax and scheduling? Start with the
@@ -47,13 +55,13 @@ to save an editable copy in a folder you choose.
 
 ## Downloads
 
-Use **Downloads** at the top of any page, or choose a file below.
+Choose **Downloads · 0.2.0** at the top of any page. Each package includes the example workspace.
 
 | Platform | Direct downloads |
 | --- | --- |
 | macOS · Intel and Apple silicon | [Disk image](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-macOS.dmg) · [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-macOS.zip) |
 | iPhone and iPad | [IPA](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.ipa) · [Xcode archive](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.xcarchive.zip) · [Apple silicon simulator](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS-Simulator-arm64.zip) |
-| Rust · Apple silicon | [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.zip) · [Terminal launcher](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.tar.gz) · [Cargo source](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0.crate) |
+| Rust · Apple silicon | [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.2.0-arm64.zip) · [Terminal launcher](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.2.0-arm64.tar.gz) · [Cargo source](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.2.0.crate) |
 | Resources | [Example workspace](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-Examples.zip) · [SHA-256 checksums](https://rotsl.automatorpi.uk/MarkAll/downloads/SHA256SUMS.txt) |
 
 The Swift builds are unsigned. See the [macOS signing guide](installation/macos-signing.md)

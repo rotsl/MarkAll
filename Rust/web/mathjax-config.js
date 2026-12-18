@@ -1,0 +1,1 @@
+../../Renderer/mathjax-config.js

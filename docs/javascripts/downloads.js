@@ -12,7 +12,7 @@ document$.subscribe(() => {
   downloads.className = "markall-downloads";
 
   const summary = document.createElement("summary");
-  summary.textContent = "Downloads";
+  summary.textContent = "Downloads · 0.2.0";
   downloads.append(summary);
 
   const menu = document.createElement("div");
@@ -30,9 +30,9 @@ document$.subscribe(() => {
       ["Simulator · Apple silicon (.zip)", "MarkAll-iOS-Simulator-arm64.zip"],
     ]],
     ["Rust · Apple silicon", [
-      ["Mac app (.zip)", "markall-macos-0.1.0-arm64.zip"],
-      ["Terminal launcher (.tar.gz)", "markall-macos-0.1.0-arm64.tar.gz"],
-      ["Cargo source (.crate)", "markall-macos-0.1.0.crate"],
+      ["Mac app (.zip)", "markall-macos-0.2.0-arm64.zip"],
+      ["Terminal launcher (.tar.gz)", "markall-macos-0.2.0-arm64.tar.gz"],
+      ["Cargo source (.crate)", "markall-macos-0.2.0.crate"],
     ]],
     ["Resources", [
       ["Example workspace (.zip)", "MarkAll-Examples.zip"],

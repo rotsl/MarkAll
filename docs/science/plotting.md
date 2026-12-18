@@ -20,6 +20,19 @@ title: Damped oscillation
 ```
 ````
 
+## Interactive curves
+
+Open **13 Interactive curves** from the examples. Move **t** from 0 to 10.
+The starting population falls from 1,000 to about 607. The axes keep their
+scale unless the data exceed the current limits. Set `range: [0, 1000]`
+to keep the vertical limits fixed.
+
+A slider called **x** places a marker on each function whose domain includes
+the selected value. At x = 1, change **y** to rotate the imaginary line.
+Move **c_re** to shift the parabola and **c_im** to shift the line.
+
+A plot uses the nearest preceding `computed` block in its slider group. Put each model and its plot together. **17 Greek letters and powers** compares two decay rates named `lambda_1` on one page.
+
 ## Plot types
 
 - `function` — a single mathematical function over a domain.

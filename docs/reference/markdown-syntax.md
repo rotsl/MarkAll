@@ -47,3 +47,11 @@ MarkAll layers these extensions on top of CommonMark:
 - Definition lists.
 
 See the [MarkAll syntax reference](markall-syntax.md) for details.
+
+## Scientific notation in prose
+
+Write `lambda_1` for λ₁, `e^x` for eˣ and `H_2O` for H₂O. Put source in backticks to preserve the spelling. See [scientific mathematics](../science/mathematics.md) for the full notation.
+
+## Editor suggestions
+
+Type three backticks on a new line and select a language. For an absolute image path outside your workspace, choose the matching file in the preview to grant access. See the [syntax glossary](syntax-glossary.md) for more options.

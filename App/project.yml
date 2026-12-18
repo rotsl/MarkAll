@@ -18,8 +18,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "5.9"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_IDENTITY: ""
@@ -39,6 +39,10 @@ targets:
     sources:
       - path: Shared
       - path: macOS
+      - path: Automation
+    dependencies:
+      - target: MarkAllWidget-macOS
+        embed: true
     preBuildScripts:
       - name: Stage shared renderer
         basedOnDependencyAnalysis: false
@@ -86,6 +90,10 @@ targets:
     sources:
       - path: Shared
       - path: iOS
+      - path: Automation
+    dependencies:
+      - target: MarkAllWidget-iOS
+        embed: true
     preBuildScripts:
       - name: Stage shared renderer
         basedOnDependencyAnalysis: false
@@ -124,6 +132,36 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall.tests.ios
         GENERATE_INFOPLIST_FILE: "YES"
+
+  MarkAllWidget-macOS:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Widgets
+      - path: Automation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall.widget
+        PRODUCT_NAME: MarkAllWidget
+        INFOPLIST_FILE: Widgets/Info.plist
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        ARCHS: arm64 x86_64
+
+  MarkAllWidget-iOS:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Automation
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rotsl.markall.widget
+        PRODUCT_NAME: MarkAllWidget
+        INFOPLIST_FILE: Widgets/Info.plist
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        TARGETED_DEVICE_FAMILY: "1,2"
 
 schemes:
   MarkAll-macOS:

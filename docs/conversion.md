@@ -24,13 +24,7 @@ report under **Export → Last Conversion Report** before sharing the result.
 
 ## The conversion report
 
-Every conversion produces a structured report listing what was preserved,
-transformed, dropped as unsupported, missing, or potentially lossy. Use
-`--report` to print it:
-
-```sh
-markall convert doc.ma --to md --mode compatible --report
-```
+Choose **Export → Last Conversion Report** to check what changed or went missing. Review the report before sharing a converted document.
 
 ## Round-tripping
 
@@ -43,16 +37,3 @@ fenced extensions are preserved verbatim through every conversion.
 Opening a `.md` or `.mw` file does not change its extension or native
 format. MarkAll treats it as a MarkAll document in memory; saving writes
 back in the original format unless you explicitly export.
-
-## CLI
-
-```sh
-markall convert doc.ma --to md --out doc.md
-markall convert schedule.mw --to ma --out schedule.ma
-markall export doc.ma --format html --out doc.html
-markall export doc.ma --format typst --out doc.typ
-markall export doc.ma --format latex --out doc.tex
-```
-
-Choose **Export → PDF** on Mac, iPhone or iPad. The CLI exports
-Typst and LaTeX source for compilation with your own tools.

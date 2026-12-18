@@ -22,9 +22,19 @@ the latest saved version.
 Other files use a text viewer or Quick Look, depending on the format. The list skips hidden items,
 symbolic links and Word documents.
 
-Use `[Notes](../Notes.ma)` or `[Data](/Users/lee/Research/data/results.csv)`.
-Both paths must resolve inside the selected folder. Encode spaces as `%20`.
-A Mac absolute path will need updating if you move the folder.
+Use `[Notes](../Notes.ma)` or `[Data](data/results.csv)`.
+Relative paths stay inside the workspace. For an absolute link outside it,
+select the referenced file when prompted. Encode spaces as `%20`.
+For images, straight or curly quotes around the path are optional. Choose **Choose file to preview** and select the matching file. On iPhone or iPad, select a copy with the same filename in Files. A Mac path alone cannot transfer the file. Keep shared images in the workspace and use relative paths.
+
+## Explore a network
+
+Open the example folder as a workspace, choose **Graph** and search for
+**Signal atlas**. Each arrow runs from a note to a note it links to.
+Select a node to open its document. Choose **Inspect links on tap** to highlight its neighbours. Follow the incoming and outgoing
+links below the graph, choose **Details** for backlinks or **Open** to edit.
+Drag a node to reposition it. Drag the background to pan. Pinch or use
+the magnifying glasses to zoom. **Fit** restores the overview.
 
 ## What lives in a workspace
 
@@ -40,10 +50,7 @@ Research/
 └── .markall/
 ```
 
-The `.markall/` directory holds the optional SQLite search index and graph
-cache. It is never the canonical store for document content: delete it and
-MarkAll rebuilds it from your documents. Index corruption cannot cause
-document loss.
+The Mac apps can create an [optional workspace index](automation.md) at `.markall/assistant-index.json`. MarkAll includes only filenames and relative paths for the listed documents and skills. Turn off the index to delete that file. Keep `.markall/skills/` if you want to retain your custom instructions.
 
 ## Workspaces vs single files
 

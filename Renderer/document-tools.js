@@ -10,7 +10,7 @@ import { convert } from './src/converter.ts';
 import { parse } from './src/parser.ts';
 import { buildGraph, graphToJson, toGraphML } from './src/graph.ts';
 import { parseMarkwhen, toDateMs } from './src/timeline.ts';
-import { localPath, mediaUrl } from './src/media.ts';
+import { localPath, mediaUrl, mediaReference } from './src/media.ts';
 
 const bytes = text => new TextEncoder().encode(text);
 const decode = data => Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
@@ -27,7 +27,7 @@ export function prepare(payload) {
     if (/\.csl$/i.test(path)) { custom=new TextDecoder().decode(decode(encoded)); continue; }
     if (/\.bib$/i.test(path)) { bibliography.push(new TextDecoder().decode(decode(encoded))); continue; }
     if (path.startsWith("original:")) continue;
-    const type = /\.(pdf|tiff?)$/i.test(path) ? 'figure.png' : path;
+    const type = /\.(pdf|tiff?)$/i.test(mediaReference(path)) ? 'figure.png' : path;
     assets[path] = mediaUrl(type,decode(encoded));
   }
   const blocks = parse(source).blocks;
@@ -317,7 +317,7 @@ async function archive(doc) {
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',file));
     entries.push({path,size:file.length,sha256:Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('')});
   }
-  files['manifest.json']=bytes(JSON.stringify({schema:1,mainDocument:'doc.ma',title:document.title,markallVersion:'0.1.0',entries}));
+  files['manifest.json']=bytes(JSON.stringify({schema:1,mainDocument:'doc.ma',title:document.title,markallVersion:'0.2.0',entries}));
   const zip=zipSync(files);
   let binary='';
   for(let i=0;i<zip.length;i+=8192) binary+=String.fromCharCode(...zip.subarray(i,i+8192));
@@ -342,18 +342,62 @@ export async function exportFile(root,doc,format,workspace,dpi=300,mode='preserv
     return '<!doctype html>\n'+copy.outerHTML;
   }
   if(format==='svg'||format==='png') {
-    const svg=root.querySelector('section.plot svg,svg.schedule-chart,.mermaid svg,.graphviz svg,mjx-container svg');
-    if(!svg) throw Error('No vector figure in this document.');
-    const xml=new XMLSerializer().serializeToString(svg);
-    if(format==='svg') return xml;
-    const image=new Image(); image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+    const visible = node => !node.closest('[hidden]') && node.getBoundingClientRect().width;
+    const figure = [...root.querySelectorAll('section.plot svg,svg.schedule-chart,.mermaid svg,.graphviz svg,img')]
+      .find(visible) ?? [...root.querySelectorAll('svg')].find(visible);
+    if (!figure) throw Error('No visible figure in this document.');
+    const isImage = figure instanceof HTMLImageElement;
+    const box = figure.getBoundingClientRect();
+    const view = figure.viewBox?.baseVal;
+    const width = isImage ? figure.naturalWidth : Math.ceil(view?.width || box.width);
+    const height = isImage ? figure.naturalHeight : Math.ceil(view?.height || box.height);
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = isImage ? document.createElementNS(ns,'svg') : figure.cloneNode(true);
+    svg.setAttribute('width',width);
+    svg.setAttribute('height',height);
+    if (!svg.hasAttribute('viewBox')) svg.setAttribute('viewBox','0 0 '+width+' '+height);
+    svg.style.cssText = 'max-width:none';
+    if (isImage) {
+      const embedded = document.createElementNS(ns,'image');
+      embedded.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',figure.src);
+      embedded.setAttribute('width',width);
+      embedded.setAttribute('height',height);
+      svg.append(embedded);
+    } else {
+      const copies = [svg,...svg.querySelectorAll('*')];
+      [figure,...figure.querySelectorAll('*')].forEach((node,i)=>{
+        const style = getComputedStyle(node);
+        for (const key of ['color','fill','stroke','stroke-width','font-family','font-size','font-weight','text-anchor']) {
+          const value = style.getPropertyValue(key);
+          if (value && !value.includes('url(')) copies[i].style.setProperty(key,value);
+        }
+      });
+    }
+    const background = document.createElementNS(ns,'rect');
+    background.setAttribute('width','100%');
+    background.setAttribute('height','100%');
+    background.setAttribute('x',view?.x ?? 0);
+    background.setAttribute('y',view?.y ?? 0);
+    background.setAttribute('fill',getComputedStyle(document.body).backgroundColor);
+    svg.prepend(background);
+    const xml = new XMLSerializer().serializeToString(svg);
+    if (format==='svg') return xml;
+    const image = isImage ? figure : new Image();
+    if (!isImage) image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
     await image.decode();
     const canvas=document.createElement('canvas');
-    canvas.width=Math.ceil((image.naturalWidth||640)*dpi/96);
-    canvas.height=Math.ceil((image.naturalHeight||360)*dpi/96);
-    if(canvas.width*canvas.height>48000000) throw Error('Figure is too large.');
-    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-    return canvas.toDataURL().split(',')[1];
+    const scale=Math.min(dpi/96,Math.sqrt(16000000/(width*height)),8192/width,8192/height);
+    canvas.width=Math.max(1,Math.floor(width*scale));
+    canvas.height=Math.max(1,Math.floor(height*scale));
+    const context=canvas.getContext('2d');
+    if (!context) throw Error('Cannot allocate the image. Try a lower resolution.');
+    context.fillStyle=getComputedStyle(document.body).backgroundColor;
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(image,0,0,canvas.width,canvas.height);
+    const result=canvas.toDataURL().split(',')[1];
+    canvas.width=canvas.height=0;
+    if (!result) throw Error('Image encoding failed.');
+    return result;
   }
   if(format==='csv'||format==='json') {
     const block=doc.blocks.find(b=>b.kind==='table'||(b.kind==='fencedExtension'&&['csv','json'].includes(b.name)));

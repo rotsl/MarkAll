@@ -27,21 +27,17 @@ explicitly move them.
 ## What MarkAll does
 
 - Read and write documents in folders you choose.
-- Build a local search index in a `.markall/` directory next to your
-  documents.
-- Cache graph data in the same `.markall/` directory.
-- Store preferences in macOS's sandboxed app storage or the app's container
-  on iOS.
+- Build the workspace graph locally.
+- Store preferences on your device.
+- Write a [workspace index](automation.md) on a Mac only when you choose to create it. Filenames can reveal sensitive details. Check the list before you share it.
 
-All caches are rebuildable from your source documents. Deleting them causes
-no document loss.
+## What leaves your device
 
-## Network access
+MarkAll never contacts Codex or Claude. When you give an assistant access to a folder, that assistant handles your data under its own settings. Removing the JSON does not revoke access you already granted.
 
-MarkAll does not make network requests at runtime. The only network
-activity is during development (downloading build dependencies) and during
-optional external tool integration (Pandoc, LaTeX) that you explicitly
-invoke.
+The Shortcuts menu sends the full source to a shortcut when you choose **Send text**. A shortcut can pass it to other apps or services. The quick reference widget reads no documents.
+
+**Fund Me** opens GitHub Sponsors in your browser. Documentation links open the public website.
 
 ## iCloud Drive
 

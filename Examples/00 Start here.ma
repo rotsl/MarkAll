@@ -1,6 +1,4 @@
 ---
-# SPDX-FileCopyrightText: 2026 Rohan R
-# SPDX-License-Identifier: Apache-2.0
 markall: 1.0
 title: MarkAll examples
 ---
@@ -23,6 +21,14 @@ Open the Examples folder as your workspace. Choose a document below to explore i
 - [[08 Citations mla]]
 - [[08 Citations nature]]
 - [[09 Software release]]
+- [[10 Field network]]
+- [[11 HTML field report]]
+- [[12 HTML software manual]]
+- [[13 Interactive curves]]
+- [[14 Signal atlas]]
+- [[15 Typing and media]]
+- [[17 Greek letters and powers]]
+- [[18 Workspace index and shortcuts]]
 - [[Plot bar]]
 - [[Plot box]]
 - [[Plot confusion-matrix]]

@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2026 Rohan R
-# SPDX-License-Identifier: Apache-2.0
-
 # A simple Markwhen timeline demonstrating ranges and a milestone.
 2026-01-06 / 2026-01-12: Requirements
 2026-01-13 / 2026-01-26: Design

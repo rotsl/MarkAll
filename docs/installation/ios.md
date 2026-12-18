@@ -3,51 +3,20 @@ SPDX-FileCopyrightText: 2026 Rohan R
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# iOS and iPadOS installation
+# MarkAll 0.2.0 for iPhone and iPad
 
-The iOS release workflow produces an **unsigned IPA**, available as a
-[direct download](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.ipa).
-An unsigned IPA cannot be installed directly on an ordinary iPhone or iPad.
-You must sign it with your own Apple Developer credentials and a provisioning
-profile that matches your device, then install it through Xcode or a compatible
-device-management tool.
+## Install on a device
 
-For signing instructions, see
-[iOS user-controlled signing](ios-signing.md).
+[Download the IPA](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS.ipa) for iOS or iPadOS 17 or later. This package is unsigned. Follow the [signing guide](ios-signing.md) for the app and widget.
 
-## System requirements
+## Open a simulated device
 
-- iOS 17 or iPadOS 17 or later.
-- arm64 device (iPhone or iPad).
-- An Apple ID (free works for personal-team signing; a paid Apple Developer
-  membership is required for distribution outside your own devices).
+The [simulator ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/MarkAll-iOS-Simulator-arm64.zip) runs on an Apple silicon Mac. In Xcode 27, open **Xcode → Open Developer Tool → Device Hub** and select a simulated iPhone or iPad. Drag the extracted MarkAll app onto the simulated device. The IPA is for a physical device.
 
-## What is in the IPA
+## Run a shortcut
 
-The IPA archive contains:
+Open a document and tap **⌘** in the toolbar. Scroll the toolbar sideways if necessary. Touch and hold the button for its context menu. Choose **Run Shortcut**, enter its name and confirm **Send text**. Touch and hold a file in the workspace to share its saved copy.
 
-- `Payload/MarkAll.app` — the application bundle built for arm64 physical
-  devices.
-- `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md` — licence and attribution
-  files.
+## Add a widget
 
-You can inspect the contents without installing:
-
-```sh
-unzip -l MarkAll-0.1.0-iOS-unsigned.ipa
-```
-
-## Verify the checksum
-
-```sh
-shasum -a 256 -c MarkAll-iOS-SHA256SUMS.txt
-```
-
-## Limitations of unsigned builds
-
-- You cannot push notifications or use iCloud entitlements without a paid
-  membership and the corresponding entitlements.
-- The application must be re-signed and reinstalled every 7 days when signed
-  with a free personal team, or every 12 months with a paid membership.
-- MarkAll does not implement its own cloud backend. iCloud Drive may be used
-  only through explicitly selected native filesystem locations.
+Touch and hold an empty area of the Home Screen. Choose **Edit → Add Widget**, search for **MarkAll** and choose a size. See [Shortcuts and widgets](../automation.md) for a worked example.

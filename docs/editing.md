@@ -47,3 +47,11 @@ Open Workspace to populate the Graph view and its document/backlink list.
 ## Keyboard shortcuts
 
 See the [keyboard shortcuts reference](keyboard-shortcuts.md).
+
+## Typing suggestions
+
+Type three backticks at the start of a line or `\lam` in an equation. Choose a suggestion below the editor. Use the pencil menu to edit one or open **Help → Syntax glossary** to search, hide or restore entries. See the [syntax glossary](reference/syntax-glossary.md) for plot types, macros and citation styles.
+
+## Sharing a document
+
+Use the [Shortcuts menu](automation.md) in the Apple apps to send the latest source to a shortcut. **Share saved file** uses the file on disk. Save first if you want the recipient to see your last edit.

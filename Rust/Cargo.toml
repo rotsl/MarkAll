@@ -3,14 +3,14 @@
 
 [package]
 name = "markall-macos"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 license = "Apache-2.0"
 description = "Local split-view writing and interactive plots for Apple silicon Macs"
 repository = "https://github.com/rotsl/MarkAll"
 keywords = ["markdown", "macos", "editor", "plotting"]
-include = ["src/**", "Examples/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "NOTICE"]
+include = ["src/**", "Examples/**", "Shared/**", "Templates/**", "web/**", "AppInfo.plist", "THIRD_PARTY_NOTICES.md", "LICENSES/**", "build.rs", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE", "NOTICE"]
 
 [dependencies]
 exmex = "0.22"

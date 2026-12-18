@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # MarkAll
 
-[![Documentation](https://img.shields.io/github/actions/workflow/status/rotsl/MarkAll/documentation.yml?branch=main&label=Documentation&style=flat-square)](https://rotsl.automatorpi.uk/MarkAll/)
+[![Documentation](https://img.shields.io/badge/Documentation-0.2.0-2563eb?style=flat-square)](https://rotsl.automatorpi.uk/MarkAll/)
 [![crates.io](https://img.shields.io/crates/v/markall-macos?label=crates.io&style=flat-square)](https://crates.io/crates/markall-macos)
 [![Homebrew](https://img.shields.io/badge/Homebrew-rotsl%2Ftap-2563eb?style=flat-square)](https://github.com/rotsl/homebrew-tap#markall-for-apple-silicon)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%C2%B7%20iOS%20%C2%B7%20iPadOS-2563eb?style=flat-square)](https://rotsl.automatorpi.uk/MarkAll/installation/)
@@ -29,18 +29,15 @@ together, choose a portable package.
 ## Rust and Homebrew for Apple silicon
 
 [MarkAll Rust](Rust/README.md) runs on M-series Macs with macOS 14 or later.
-Its native AppKit editor opens the source and preview side by side. Choose
-**Example** and move the slider to see the decay curve and half-life change.
-Rust calculates the results locally on the CPU.
+Choose **Example** to try a live plot. The full editor includes the workspace graph and export tools. Run `markall-macos --lightweight` for the simpler interface in the animation.
 
 ### Cargo
 
-With Rust 1.85 or later and the Xcode Command Line Tools installed,
-install [markall-macos from crates.io](https://crates.io/crates/markall-macos).
+For [Cargo](https://crates.io/crates/markall-macos), install Xcode, Rust 1.85 or later and Node.js 20 or later with npm. The prebuilt Mac app includes everything it needs.
 
 ```sh
-cargo install --locked markall-macos
-markall-macos ~/Research
+cargo install --locked markall-macos --version 0.2.0
+markall-macos
 ```
 
 ### Homebrew
@@ -48,19 +45,14 @@ markall-macos ~/Research
 The [rotsl tap](https://github.com/rotsl/homebrew-tap) defines two packages
 for the same editor.
 
-| Package | Install command | Direct download (0.1.0) |
+| Package | Install command | Direct download (0.2.0) |
 | --- | --- | --- |
-| [Finder app](https://github.com/rotsl/homebrew-tap/blob/main/Casks/markall-rust.rb) | `brew install --cask rotsl/tap/markall-rust` | [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.zip) |
-| [Terminal launcher](https://github.com/rotsl/homebrew-tap/blob/main/Formula/markall-macos.rb) | `brew install rotsl/tap/markall-macos` | [Terminal archive](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.1.0-arm64.tar.gz) |
-
-Use the Swift app for citations, diagrams, media and the full set of export formats.
+| [Finder app](https://github.com/rotsl/homebrew-tap/blob/main/Casks/markall-rust.rb) | `brew install --cask rotsl/tap/markall-rust` | [App ZIP](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.2.0-arm64.zip) |
+| [Terminal launcher](https://github.com/rotsl/homebrew-tap/blob/main/Formula/markall-macos.rb) | `brew install rotsl/tap/markall-macos` | [Terminal archive](https://rotsl.automatorpi.uk/MarkAll/downloads/markall-macos-0.2.0-arm64.tar.gz) |
 
 ## Example workspace
 
-Open [the examples](Examples/00%20Start%20here.ma) or choose **Workspace Files → Copy Examples**
-in the Swift app. In MarkAll Rust, choose **File → Copy Examples** or run
-`markall-macos --examples "MarkAll Examples"`. Open `00 Start here.ma`
-in the new folder. Keep the media, bibliography and citation style together.
+Every distribution includes [the example workspace](Examples/00%20Start%20here.ma). Choose **Copy Examples** in the sidebar or run `markall-macos --examples "MarkAll Examples"`. Open **00 Start here.ma**. Keep the documents, media and bibliography together.
 
 ## Working with documents
 
@@ -68,67 +60,14 @@ in the new folder. Keep the media, bibliography and citation style together.
 - Choose Gantt to check dependencies and the critical path.
 - Open a workspace to search documents, follow backlinks and explore
   relationships between citations, headings and datasets.
-- Use the command line to validate documents, convert formats, calculate
-  schedules and export workspace graphs as JSON or GraphML.
+- Choose **Export** to save a document in another format or share a workspace
+  graph as JSON or GraphML.
 
 MarkAll uses local files. You can work without an account or network access.
 
-## Supported operating systems
+## Install MarkAll 0.2.0
 
-- macOS on Apple Silicon (Intel supported where dependencies allow).
-- iPadOS.
-- iOS.
-
-The shared TypeScript rendering engine requires Node.js 20 or later; the
-native shell is built with Swift, SwiftUI, AppKit/UIKit, and WebKit. See the
-installation guide for details.
-
-## Installation
-
-Unsigned release builds will be listed on the
-[releases](https://github.com/rotsl/MarkAll/releases) page when public assets
-are available. Sign them with your own Apple Developer credentials before
-running them. See the
-[macOS installation](https://rotsl.automatorpi.uk/MarkAll/installation/macos/) and
-[iOS installation](https://rotsl.automatorpi.uk/MarkAll/installation/ios/) guides.
-
-To build from source, clone the repository and open `MarkAll.xcodeproj` in
-Xcode 16 or later. Generate the Xcode project from its specification and
-build the shared renderer first:
-
-```sh
-brew install xcodegen
-bash scripts/build-renderer.sh
-(cd App && xcodegen generate)
-open App/MarkAll.xcodeproj
-```
-
-## Example usage
-
-Render a MarkAll document to a self-contained HTML page:
-
-```sh
-markall render research.ma --out research.html
-```
-
-Validate a document and report diagnostics:
-
-```sh
-markall validate research.ma
-```
-
-Convert between formats:
-
-```sh
-markall convert research.ma --to md --out research.md --report
-markall convert schedule.mw --to ma --out schedule.ma
-```
-
-Build a knowledge graph from a workspace and export it as GraphML:
-
-```sh
-markall graph ./workspace --format graphml --out graph.graphml
-```
+Choose a [download](https://rotsl.automatorpi.uk/MarkAll/#downloads) for macOS 14 or later, iPhone or iPad running version 17 or later. The universal Mac app supports Intel and Apple silicon. The iOS device package requires signing. See the [installation guide](https://rotsl.automatorpi.uk/MarkAll/installation/).
 
 ## Working with research documents
 
@@ -139,12 +78,28 @@ beside the data. Set `bibliography` and `csl` in front matter to format referenc
 
 Export a native MarkAll copy (.ma) to keep editable source.
 
+## Editor suggestions and linked notes
+
+Type three backticks to choose a block, `\lam` for lambda or `type: r` for ROC, regression and residual plots. Open **Help → Syntax glossary** to edit or hide suggestions. Try **15 Typing and media** in the example workspace.
+
+Select a graph node to open the note in the same window. **Inspect links on tap** lets you explore connections without opening files. For images outside the workspace, select the matching file in the preview to grant access.
+
+## Greek letters and powers
+
+Write `lambda_1` or `\lambda_1` for λ₁ and `e^x` for eˣ. Use braces for longer scripts, as in `x^{n+1}`. Each `computed` block has its own definitions. Put a plot after the block that supplies its values. Open **17 Greek letters and powers** to compare two decay curves that use the same variable names.
+
+## Workspace index and Apple Shortcuts
+
+On a Mac, the full Rust editor and the DMG app can write an optional index for Codex or Claude. Open a folder, choose **Appearance → Workspace index** and turn it on. **Copy index path** gives you the path to `.markall/assistant-index.json`. You decide which assistant may read the folder and what it should edit. Turn off the index to remove the JSON. Custom skills stay in `.markall/skills/`.
+
+In the Apple apps, open the **Shortcuts** menu to share text or run a named shortcut. **Make MarkAll Document** converts text to a `.ma` file in Shortcuts. The small and medium widgets show syntax tips and open MarkAll. Try [the worked example](Examples/18%20Workspace%20index%20and%20shortcuts.ma).
+
+**Fund Me** opens [GitHub Sponsors](https://github.com/sponsors/rotsl) in your browser.
+
+
 ## Documentation
 
-Full user-facing documentation is published at
-<https://rotsl.automatorpi.uk/MarkAll/>. It distinguishes current app and CLI
-capabilities from formats and engines that do not yet have a native visual
-interface.
+Read the [MarkAll guide](https://rotsl.automatorpi.uk/MarkAll/) or [what changed in 0.2.0](CHANGELOG.md).
 
 ## Privacy
 

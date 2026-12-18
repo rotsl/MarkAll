@@ -24,15 +24,8 @@ MarkAll disappears tomorrow, your documents remain readable.
 
 ## Portability
 
-- Convert to `.md` or `.mw` with `markall convert`.
-- Export to HTML, PDF, Typst, or LaTeX with `markall export`.
-- Export the knowledge graph as JSON or GraphML.
-- Export timelines as ICS for calendar apps.
-- Package a document and its assets as `.mapack`.
+Use **Export** to save Markdown, Markwhen, HTML, PDF, Typst or LaTeX. Export a graph as JSON or GraphML, a timeline as ICS, or a document and its assets as a `.mapack` file.
 
-## Deleting MarkAll
+## Removing MarkAll
 
-Drag the application to the Trash. Your documents stay where you put them.
-Optional caches live in macOS's app-specific container and in the `.markall/`
-directory next to your workspaces. Remove those for a clean uninstall; they
-will be rebuilt if you reinstall.
+Your documents stay where you saved them. Turn off the [optional index](automation.md) before removing the app if you want to delete the generated JSON. Keep the skills folder if you want to reuse your instructions.

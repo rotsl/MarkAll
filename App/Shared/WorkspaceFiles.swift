@@ -44,7 +44,7 @@ struct WorkspaceFiles: View {
                         let parent = try result.get()
                         let access = parent.startAccessingSecurityScopedResource()
                         defer { if access { parent.stopAccessingSecurityScopedResource() } }
-                        guard let source = Bundle.main.resourceURL?.appendingPathComponent("Renderer/Examples")
+                        guard let source = EditorResources.directory?.appendingPathComponent("Examples")
                         else { throw CocoaError(.fileNoSuchFile) }
                         let destination = parent.appendingPathComponent("MarkAll Examples", isDirectory:true)
                         try FileManager.default.copyItem(at:source,to:destination)
@@ -61,6 +61,10 @@ struct WorkspaceFiles: View {
                         Button { select(item.id) } label: {
                             Label(item.id.lastPathComponent,systemImage:"doc")
                         }.buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Open",systemImage:"doc") { select(item.id) }
+                            ShareLink(item:item.id) { Label("Share saved file",systemImage:"square.and.arrow.up") }
+                        }
                     }
                 }.listStyle(.sidebar)
             }

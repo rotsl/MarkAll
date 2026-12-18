@@ -50,7 +50,7 @@ struct TemplatePicker: View {
             let manager = FileManager.default
             let user = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("MarkAll/Templates")
-            let bundled = Bundle.main.resourceURL?.appendingPathComponent("Renderer/Templates")
+            let bundled = EditorResources.directory?.appendingPathComponent("Templates")
             templates = [bundled, user].compactMap { $0 }.flatMap {
                 (try? manager.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []
             }.filter { $0.pathExtension == "ma" }.sorted { $0.lastPathComponent < $1.lastPathComponent }

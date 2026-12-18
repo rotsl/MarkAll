@@ -4,6 +4,7 @@
 import { publication, type Publication } from './publication.js';
 import { dataset } from './datasets.js';
 import Papa from 'papaparse';
+import { mathNames, notation } from './notation.js';
 import katex from 'katex';
 import { renderMedia } from './media.js';
 import { parse, parseInline } from './parser.js';
@@ -126,7 +127,7 @@ function renderBlock(block: Block, opts: RenderOptions): string {
     case 'codeFenced':
       return `<pre><code class="language-${esc(block.lang)}">${esc(block.code)}</code></pre>`;
     case 'mathBlock':
-      return (block.label ? '<span id="'+esc(block.label)+'"></span>' : '') + `<div class="math math-display">${opts.mathSource ? `$$${esc(block.code)}$$` : renderMath(block.code, true, opts.macros)}</div>`;
+      return (block.label ? '<span id="'+esc(block.label)+'"></span>' : '') + `<div class="math math-display">${opts.mathSource ? `$$${esc(mathNames(block.code, opts.macros))}$$` : renderMath(block.code, true, opts.macros)}</div>`;
     case 'fencedExtension':
       return renderExtension(block, opts);
     case 'blockquote':
@@ -185,18 +186,18 @@ function renderInlines(inlines: InlineNode[], opts: RenderOptions): string {
 function renderInline(node: InlineNode, opts: RenderOptions): string {
   switch (node.type) {
     case 'text':
-      return esc(node.text ?? '').replace(/\\ref\{([\w:.-]+)\}/g,(original,key)=>{
+      return notation(esc(node.text ?? '')).replace(/\\ref\{([\w:.-]+)\}/g,(original,key)=>{
         const label = opts.publication?.labels.get(key);
         return label ? '<a href="#'+key+'">'+esc(label)+'</a>' : original;
       });
     case 'code':
       return `<code>${esc(node.text ?? '')}</code>`;
     case 'emphasis':
-      return `<em>${esc(node.text ?? '')}</em>`;
+      return `<em>${notation(esc(node.text ?? ''))}</em>`;
     case 'strong':
-      return `<strong>${esc(node.text ?? '')}</strong>`;
+      return `<strong>${notation(esc(node.text ?? ''))}</strong>`;
     case 'delete':
-      return `<del>${esc(node.text ?? '')}</del>`;
+      return `<del>${notation(esc(node.text ?? ''))}</del>`;
     case 'link':
       if (!node.url?.startsWith('file:///') && !isSafeUrl(node.url ?? '')) {
         return esc(node.text ?? '')+'<template class="link-source">'+esc(node.raw ?? '')+'</template>';
@@ -214,7 +215,7 @@ function renderInline(node: InlineNode, opts: RenderOptions): string {
       return `<cite>${esc(node.text ?? '')}</cite>`;
     }
     case 'mathInline':
-      return `<span class="math math-inline">${opts.mathSource ? `$${esc(node.text ?? '')}$` : renderMath(node.text ?? '', false, opts.macros)}</span>`;
+      return `<span class="math math-inline">${opts.mathSource ? `$${esc(mathNames(node.text ?? '', opts.macros))}$` : renderMath(node.text ?? '', false, opts.macros)}</span>`;
     case 'htmlInline':
       return sanitiseHtml(node.raw ?? '');
     case 'lineBreak':
@@ -223,7 +224,7 @@ function renderInline(node: InlineNode, opts: RenderOptions): string {
 }
 
 function renderMath(expression: string, displayMode: boolean, macros?: Record<string, string>): string {
-  return katex.renderToString(expression, {
+  return katex.renderToString(mathNames(expression, macros), {
     displayMode,
     output: 'mathml',
     throwOnError: false,
@@ -251,7 +252,7 @@ function renderExtension(block: FencedExtensionBlock, opts: RenderOptions): stri
     case 'mermaid':
       return `<pre class="mermaid">${esc(block.body)}</pre>`;
     case 'math':
-      return `<div class="math math-display">${opts.mathSource ? `$$${esc(block.body)}$$` : renderMath(block.body, true, opts.macros)}</div>`;
+      return `<div class="math math-display">${opts.mathSource ? `$$${esc(mathNames(block.body, opts.macros))}$$` : renderMath(block.body, true, opts.macros)}</div>`;
     case 'csv':
       return `<pre class="csv">${esc(block.body)}</pre>`;
     case 'json':
@@ -265,8 +266,9 @@ function renderExtension(block: FencedExtensionBlock, opts: RenderOptions): stri
     case 'gantt':
     case 'calendar':
       return `<section class="${esc(block.name)}" data-line="${block.range.startLine}" data-attrs="${esc(block.attributes)}"><pre>${esc(block.body)}</pre></section>`;
-    case 'slider':
     case 'computed':
+      return `<section class="computed"><pre>${notation(esc(block.body))}</pre></section>`;
+    case 'slider':
       return `<section class="${esc(block.name)}"><pre>${esc(block.body)}</pre></section>`;
     default:
       return `<pre><code>${esc(block.body)}</code></pre>`;

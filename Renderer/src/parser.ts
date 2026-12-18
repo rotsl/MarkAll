@@ -564,7 +564,7 @@ function parseList(
     }
     const match = task ?? unordered ?? orderedMatch!;
     const indent = /^\s*/.exec(line)![0].length;
-    const text = task ? (task[2] ?? '') : (match[3] ?? match[4] ?? '');
+    const text = match.at(-1) ?? '';
     const start = lineStarts[endIdx]!;
     const end = lineEndOffset(source, lineStarts, endIdx);
     const item: ListItem = {

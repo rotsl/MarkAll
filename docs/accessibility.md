@@ -20,3 +20,7 @@ a graph node to hear the names of its linked documents.
 
 Give each image useful alt text. Equations include accessible math markup
 or labels. Screen reader behaviour varies by device and app version.
+
+## Rust workspace
+
+Turn on Reduce Motion in macOS to disable the header button and file hover animations. The file list uses native scrolling. Press Shift-Command-P to open the command palette without using the pointer.

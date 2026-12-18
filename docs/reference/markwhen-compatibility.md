@@ -37,13 +37,14 @@ adds `markall: 1.0` front matter. Converting `.ma` to `.mw` extracts every
 `markwhen`, `timeline`, `gantt`, and `calendar` block; other content is
 reported as unsupported in the conversion report.
 
-```sh
-markall convert schedule.mw --to ma --out schedule.ma
-markall convert research.ma --to mw --out schedule.mw --report
-```
+Choose **Export** and select the format you need.
 
 ## Known limitations
 
 MarkAll's Markwhen parser covers the timeline syntax. Some Markwhen
 features (custom group colours, advanced recurrence rules) may not round-trip
 losslessly. Use the conversion report to see what was preserved or dropped.
+
+## Editor suggestions
+
+Type three backticks and select `markwhen` to insert a dated example. Edit its dates and labels or choose `calendar`, `timeline` or `gantt` for another view. See the [syntax glossary](syntax-glossary.md) for more options.

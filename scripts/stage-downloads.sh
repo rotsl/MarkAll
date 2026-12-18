@@ -15,16 +15,28 @@ cp "local_dist/$prefix-iOS-unsigned.xcarchive.zip" "$dest/MarkAll-iOS.xcarchive.
 cp "local_dist/$prefix-iOS-Simulator-arm64.zip" "$dest/MarkAll-iOS-Simulator-arm64.zip"
 bash scripts/stage-examples.sh "$dest/MarkAll-Examples.zip"
 
-# Use the exact archives distributed by the tap and crates.io.
-rust=markall-macos-0.1.0
-base=https://github.com/rotsl/homebrew-tap/releases/download/markall-macos-v0.1.0
+# Only serve published Cargo and Homebrew assets for this version.
+rust="markall-macos-$version"
+tag="markall-macos-v$version"
+base="https://github.com/rotsl/homebrew-tap/releases/download/$tag"
+get() {
+  curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+    --user-agent 'MarkAll (https://github.com/rotsl/MarkAll)' "$1"
+}
 fetch() {
-  curl --fail --silent --show-error --location --retry 3 --proto '=https' "$1" -o "$dest/$2"
+  [[ $3 =~ ^[0-9a-f]{64}$ ]] || { echo "Missing SHA-256 for $2" >&2; exit 1; }
+  get "$1" > "$dest/$2"
   (cd "$dest" && printf '%s  %s\n' "$3" "$2" | shasum -a 256 -c -)
 }
-fetch "$base/$rust-arm64.zip" "$rust-arm64.zip" 7c7255b1f04eafab6093feeff87b7482d9c4fd6798015b9a89bf81eb6975804e
-fetch "$base/$rust-arm64.tar.gz" "$rust-arm64.tar.gz" 45ce89a0d6c8c5702bd4e54dabf4cd1a103cc65aa36fd8581bad2f9546b7dc81
-fetch "https://static.crates.io/crates/markall-macos/$rust.crate" "$rust.crate" 34c43ee5360c32b4991170c4f2205d28a6102638bf9174b1e28f81a3676051b1
+checksum=$(get "https://crates.io/api/v1/crates/markall-macos/$version" |
+  jq -er --arg v "$version" '.version | select(.num == $v and .yanked == false) | .checksum')
+fetch "https://static.crates.io/crates/markall-macos/$rust.crate" "$rust.crate" "$checksum"
+release=$(get "https://api.github.com/repos/rotsl/homebrew-tap/releases/tags/$tag")
+for archive in "$rust-arm64.zip" "$rust-arm64.tar.gz"; do
+  checksum=$(jq -er --arg file "$archive" \
+    'select(.draft == false and .prerelease == false) | .assets[] | select(.name == $file) | .digest | sub("^sha256:";"")' <<< "$release")
+  fetch "$base/$archive" "$archive" "$checksum"
+done
 (
   cd "$dest"
   shasum -a 256 MarkAll-macOS.dmg > MarkAll-macOS-SHA256SUMS.txt

@@ -15,6 +15,7 @@
  * Run with: node Renderer/browser-tests/run.mjs
  */
 
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { renderHtml, sanitiseHtml } from '../dist/index.js';
 
@@ -216,6 +217,14 @@ async function main() {
   await bridgePage.evaluate(() => window.markall.renderJSON({ source: '# Sepia theme', theme: 'sepia' }));
   await bridgePage.getByText('Sepia theme').waitFor();
   assert(await bridgePage.locator('body').getAttribute('data-theme') === 'sepia', 'preview applies selected theme');
+  const quoted='‘/Documents/Diagram A.svg’';
+  const diagram=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>').toString('base64');
+  await bridgePage.evaluate(payload=>window.markall.renderJSON(payload),{
+    source:"![Figure]("+quoted+")\n\n![Grant](/Downloads/chart.png)",files:{[quoted]:diagram},revision:102
+  });
+  await bridgePage.waitForFunction(()=>window.__renderedRevision===102);
+  assert(await bridgePage.locator('img').count()===1,'quoted absolute asset');
+  assert(await bridgePage.locator('.media-permission').getAttribute('data-reference')==='/Downloads/chart.png','choose external image');
   const source = [
     '# Δ 🎉', '', '![Sample](assets/a.svg){#fig:a width=50% caption="A sample"}',
     '', '![Missing](assets/missing.png)', '', '- [ ] Measure', '',
@@ -237,6 +246,9 @@ async function main() {
   await cell.locator('input').press('Enter');
   assert(await bridgePage.evaluate(()=>window.__edited)===source.replace('| 2 |','| 42 |'),'cell edit preserves surrounding markup');
   const exportAs=format=>bridgePage.evaluate(f=>window.markall.exportFile(f,[]),format);
+  const picture = await exportAs('svg');
+  assert(picture.includes('data:image/svg+xml') && picture.includes('viewBox="0 0 20 10"'), 'embedded image exports with dimensions');
+  assert((await exportAs('png')).startsWith('iVBOR'), 'embedded image exports as PNG');
   const html=await exportAs('html');
   assert(html.includes('data:image/svg+xml')&&!html.includes('<script'),'static HTML embeds figure without scripts');
   assert((await exportAs('ics')).includes('DTEND;VALUE=DATE:20260504'),'exclusive ICS end');
@@ -278,10 +290,36 @@ async function main() {
     await bridgePage.evaluate(payload=>window.markall.renderJSON(payload),{source,revision,files});
     await bridgePage.waitForFunction(n=>window.__renderedRevision===n,revision,{timeout:7000});
   };
+  const example = name => readFileSync(new URL('../../Examples/'+name+'.ma', import.meta.url),'utf8');
+  await render(example('11 HTML field report'),201);
+  assert(await bridgePage.locator('article tbody tr').count()===3,'field report HTML table renders');
+  await render(example('12 HTML software manual'),202);
+  assert(await bridgePage.locator('article pre').count()===2,'HTML code sample and expected output render');
+  for (const [index,name] of ['article','book-chapter','lab-report','project-proposal','scientific-poster','technical-report','thesis-chapter'].entries()) {
+    await render(example('Template '+name),210+index);
+    assert(await bridgePage.locator('.render-warning,merror').count()===0,'worked example renders cleanly: '+name);
+  }
+  await render(example('13 Interactive curves'),240);
+  const moveSlider = async (name,value) => bridgePage.evaluate(async ([name,value])=>{
+    const input=document.querySelector('input[aria-label="'+name+'"]');
+    input.value=value;
+    input.dispatchEvent(new Event('input'));
+    await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('section.plot')].map(node=>node.querySelector('path').getAttribute('d'));
+  },[name,value]);
+  const initial=await moveSlider('t','0');
+  const decay=await moveSlider('t','10');
+  assert(decay[0]!==initial[0] && decay[1]===initial[1] && decay[2]===initial[2],'decay changes geometry on stable axes');
+  await moveSlider('x','1');
+  assert(await bridgePage.locator('circle.probe').count()===3,'x probes all curves within their domains');
+  const shifted=await moveSlider('c_re','0.5');
+  const rotated=await moveSlider('y','1.5');
+  const offset=await moveSlider('c_im','0.75');
+  assert(shifted[1]!==decay[1] && shifted[2]===decay[2] && rotated[2]!==shifted[2] && offset[2]!==rotated[2],'complex coefficients move real and imaginary curves');
   const scoped = '~~~slider\nk: 1..5 step 1\n~~~\n\n~~~computed\nm = k * 2\n~~~\n\n~~~plot\nfunction: sin(m*x)\n~~~\n\n~~~plot\nfunction: k*x + 1\ndomain: [0, 10]\n~~~\n\n~~~plot\nfunction: cos(x)\n~~~';
   await render(scoped + '\n\n<!-- pagebreak -->\n\n' + scoped,111);
   const changed = await bridgePage.evaluate(async () => {
-    const graphs = [...document.querySelectorAll('section.plot svg')];
+    const graphs = [...document.querySelectorAll('section.plot > svg')];
     const first = document.querySelector('input[type=range]');
     first.value = '3';
     first.dispatchEvent(new Event('input'));
@@ -291,9 +329,39 @@ async function main() {
   assert((await bridgePage.locator('section.plot').nth(1).textContent()).includes('y 1 … 31'), 'changing slope updates visible bounds');
   assert(JSON.stringify(changed)==='[true,true,false,false,false,false]', 'only directly and indirectly dependent plots on this page redraw');
   assert((await bridgePage.locator('section.computed').allTextContents()).join('|')==='m = 6|m = 2','same variable names on separate pages remain independent');
+  const exported = await bridgePage.evaluate(async () => {
+    const input = document.querySelector('input[type=range]');
+    for (let i=1;i<=5;i++) {
+      input.value=String(i);
+      input.dispatchEvent(new Event('input'));
+    }
+    window.markall.setTheme('graphite-dark');
+    const svg = await window.markall.exportFile('svg',[]);
+    const png = await window.markall.exportFile('png',[]);
+    const layout = window.markall.printLayout(0.8);
+    window.markall.finishPrint();
+    return [input.isConnected && input.value==='5', document.querySelector('.computed').textContent,
+      svg.includes('viewBox') && svg.includes('rgb(31, 33, 38)'), png.startsWith('iVBOR'),
+      layout.length>3 && layout.slice(2).every((cut,i)=>cut>layout[i+1] && cut-layout[i+1]<=576),
+      !document.body.classList.contains('printing')];
+  });
+  assert(exported[0] && exported[1]==='m = 10','theme and immediate export retain the latest slider value');
+  assert(exported[2] && exported[3],'dark plot exports to standalone SVG and PNG');
+  assert(exported[4] && exported[5],'print layout has ordered page boundaries and restores the theme');
   await render('~~~computed\nN0 = 1000\nlambda = 0.05\nN = N0 * exp(-lambda * t)\n~~~\n\n~~~computed\na = b + 1\nb = a + 1\n~~~',108);
   assert(await bridgePage.locator('.computed mjx-container svg').count()===3,'unknown and cyclic definitions typeset');
   assert(!/undefined variable|unavailable|circular variables/i.test(await bridgePage.locator('#root').textContent()),'symbolic expressions remain visible');
+  await render('~~~computed\nlambda = 2\nz = lambda^2\n~~~\n\n~~~computed\n\\lambda = 3\nz = λ^2\n~~~\n\n~~~computed\n\\epsilon\nlambda\nlambda\nz = lambda + 1\n~~~',408);
+  const scopedRows=await bridgePage.locator('section.computed').allTextContents();
+  assert(scopedRows[0].includes('λ = 2') && scopedRows[0].includes('z = 4') && scopedRows[1].includes('λ = 3') && scopedRows[1].includes('z = 9'),'fences use independent Greek definitions');
+  assert(await bridgePage.locator('.computed').last().locator('mjx-container svg').count()===4 && !await bridgePage.locator('.computed .render-warning').count(),'standalone Greek symbols and unbound expressions render independently');
+  await render('~~~slider\n\\epsilon: 1..5 step 1\n~~~\n~~~computed\nv = epsilon * 2\n~~~\n~~~slider\nε: 3..5 step 1\n~~~\n~~~computed\nv = ε * 2\n~~~',410);
+  assert((await bridgePage.locator('.computed').allTextContents()).join('|')==='v = 2|v = 6','repeated Greek sliders are independent');
+  await render(example('17 Greek letters and powers'),409);
+  const curves=await bridgePage.locator('section.plot svg path').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')));
+  assert(curves.length===2 && curves[0]!==curves[1],'each decay plot uses its own preceding fence');
+  assert(await bridgePage.locator('p sub').count()>=6 && await bridgePage.locator('p sup').count()>=4,'prose has scripts');
+  assert(!await bridgePage.locator('.render-warning,merror,[data-mjx-error]').count(),'Greek example typesets without errors');
   await render('~~~graphviz\ndigraph G { Data -> Model }\n~~~',109);
   assert(await bridgePage.locator('pre.graphviz svg').count()===1,'Graphviz renders locally');
   const bib={'refs.bib':Buffer.from('@article{lee, author={Lee, Ana}, title={Trends}, year={2025}}').toString('base64')};

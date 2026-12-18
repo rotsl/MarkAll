@@ -19,10 +19,16 @@ import { parseMarkwhen, toDateMs } from './src/timeline.ts';
 import { parseGantt } from './src/gantt.ts';
 import { schedule } from './src/schedule.ts';
 import { parsePlotBlock, renderPlotSvg } from './src/plot.ts';
+import { expressionNames, mathNames, notation } from './src/notation.ts';
 import { evaluate } from './src/math.ts';
 
 const root = document.getElementById('root');
 let renderQueue = Promise.resolve();
+let latest;
+const pendingUpdates = new Set();
+function flushUpdates() {
+  for (const flush of pendingUpdates) flush();
+}
 
 function notify(kind, message, revision) {
   window.webkit?.messageHandlers?.markall?.postMessage({ kind, ...(message ? { message } : {}), ...(revision !== undefined ? { revision } : {}) });
@@ -173,13 +179,25 @@ function renderInteractive(documentBlocks) {
   const plots = new Map([...root.querySelectorAll('section.plot[data-line]')]
     .map(node => [Number(node.dataset.line), node]));
   let page = [];
+  const sliderNames=new Set();
   for (const block of documentBlocks) {
     if (block.kind === 'htmlBlock' && /^<!--\s*pagebreak\s*-->$/i.test(block.raw.trim())) {
       bindPage(page);
       page = [];
+      sliderNames.clear();
       continue;
     }
     if (block.kind !== 'fencedExtension') continue;
+    if (block.name === 'slider') {
+      const names=expressionNames(block.body).split(/\r?\n/)
+        .map(line=>/^\s*([A-Za-z_]\w*)\s*:/.exec(line)?.[1]).filter(Boolean);
+      if (names.some(name=>sliderNames.has(name))) {
+        bindPage(page);
+        page=[];
+        sliderNames.clear();
+      }
+      names.forEach(name=>sliderNames.add(name));
+    }
     const section = block.name === 'slider' ? sliders.next().value
       : block.name === 'computed' ? computed.next().value
       : block.name === 'plot' ? plots.get(block.range.startLine) : undefined;
@@ -198,12 +216,11 @@ function bindPage(blocks) {
     if (!['function', 'parametric', 'polar'].includes(cfg.type)) continue;
     const expressions = cfg.type === 'parametric' ? [cfg.parametricX, cfg.parametricY] : [cfg.function];
     const names = new Set(expressions.join(' ').match(/[A-Za-z_]\w*/g));
-    names.delete('x');
+    if (cfg.type !== 'function') names.delete('x');
     if (cfg.type !== 'function') names.delete('t');
-    plots.push({ cfg, names, section: block.section });
+    plots.push({ cfg, names, section: block.section, viewport: {} });
   }
-  let previous = new Map();
-  const definitions = new Map();
+
   const inputs = new Map();
   const diagnostics = [];
 
@@ -212,7 +229,7 @@ function bindPage(blocks) {
     section.replaceChildren();
     for (const line of block.body.split(/\r?\n/)) {
       if (!line.trim()) continue;
-      const match = /^\s*([A-Za-z_]\w*)\s*:\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*\.\.\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s+step\s+((?:\d+(?:\.\d*)?|\.\d+))\s*$/.exec(line);
+      const match = /^\s*([A-Za-z_]\w*)\s*:\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s*\.\.\s*(-?(?:\d+(?:\.\d*)?|\.\d+))\s+step\s+((?:\d+(?:\.\d*)?|\.\d+))\s*$/.exec(expressionNames(line));
       if (!match || Number(match[2]) >= Number(match[3]) || Number(match[4]) <= 0 || inputs.has(match[1])) {
         diagnostics.push(`Invalid or duplicate slider: ${line.trim()}`);
         continue;
@@ -222,7 +239,7 @@ function bindPage(blocks) {
       const caption = document.createElement('span');
       const input = document.createElement('input');
       const output = document.createElement('output');
-      caption.textContent = match[1];
+      caption.innerHTML = notation(match[1]);
       input.type = 'range';
       input.min = match[2];
       input.max = match[3];
@@ -234,80 +251,107 @@ function bindPage(blocks) {
       inputs.set(match[1], { input, output });
     }
   }
-  for (const block of blocks.filter((item) => item.name === 'computed')) {
-    for (const line of block.body.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      const match = /^\s*([A-Za-z_]\w*)\s*=\s*(.+?)\s*$/.exec(line);
-      if (!match || definitions.has(match[1])) diagnostics.push(`Invalid or duplicate definition: ${line.trim()}`);
-      else definitions.set(match[1], match[2]);
+  // Only explicit sliders are page inputs. Each computed fence owns its
+  // equations, with following plots reading the nearest preceding fence.
+  const scopes = [];
+  let currentScope;
+  for (const block of blocks) {
+    if (block.name === 'plot') {
+      const plot=plots.find(p => p.section===block.section);
+      if (plot) plot.scope=currentScope;
     }
+    if (block.name !== 'computed') continue;
+    const definitions=new Map();
+    const rows=[];
+    currentScope={definitions,rows};
+    scopes.push(currentScope);
+    block.section.replaceChildren();
+    for (const raw of block.body.split(/\r?\n/)) {
+      const line=raw.trim();
+      if (!line) continue;
+      const row=document.createElement('div');
+      block.section.append(row);
+      const match=/^([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(expressionNames(line));
+      if (match && !definitions.has(match[1])) {
+        definitions.set(match[1],match[2]);
+        rows.push({row,line,name:match[1]});
+      } else {
+        rows.push({row,line});
+      }
+    }
+  }
+  function symbolic(row,line) {
+    if (row.hasAttribute('aria-label')) return;
+    row.setAttribute('aria-label',line);
+    const tex=mathNames(line).replace(/(?<!\\)\b(exp|cos|sin|log|sqrt)\b/g,'\\$1')
+      .replace(/\*/g,'\\cdot ').replace(/([A-Za-z])(\d+)/g,'$1_{$2}');
+    try { row.replaceChildren(window.MathJax.tex2svg(tex,{display:true})); }
+    catch { row.textContent=line; }
   }
   function update() {
     for (const section of sliders) section.querySelectorAll('.render-warning').forEach(node => node.remove());
-    const variables = new Map();
+    const parameters=new Map();
     for (const [name, { input, output }] of inputs) {
-      variables.set(name, Number(input.value));
+      parameters.set(name, Number(input.value));
       output.textContent = input.value;
     }
-    const pending = new Map([...definitions].filter(([name]) => !variables.has(name)));
-    for (let pass = 0; pass < definitions.size && pending.size; pass++) {
-      let changed = false;
-      for (const [name, expression] of pending) {
-        const result = evaluate(expression, { variables });
-        if (result.errors.length === 0) {
-          variables.set(name, result.value);
-          pending.delete(name);
-          changed = true;
+    for (const scope of scopes) {
+      const variables=new Map(parameters);
+      scope.variables=variables;
+      const pending=new Map(scope.definitions);
+      for (const name of pending.keys()) variables.delete(name);
+      while (pending.size) {
+        const before=pending.size;
+        for (const [name,expression] of pending) {
+          const result=evaluate(expression,{variables});
+          if (!result.errors.length) {
+            variables.set(name,result.value);
+            pending.delete(name);
+          }
         }
+        if (pending.size===before) break;
       }
-      if (!changed) break;
-    }
-    const errors = [...diagnostics];
-    for (const [index, block] of blocks.filter((item) => item.name === 'computed').entries()) {
-      const section = computed[index];
-      section.replaceChildren();
-      for (const line of block.body.split(/\r?\n/)) {
-        const match = /^\s*([A-Za-z_]\w*)\s*=/.exec(line);
-        if (!match) continue;
-        const row = document.createElement('div');
-        const name=match[1];
-        if (variables.has(name)) row.textContent=name+' = '+variables.get(name);
-        else {
-          const tex=line.trim().replace(/\blambda\b/g,'\\lambda ').replace(/\b(exp|cos|sin|log|sqrt)\b/g,'\\$1').replace(/\*/g,'\\cdot ').replace(/([A-Za-z])(\d+)/g,'$1_{$2}');
-          row.setAttribute('aria-label',line.trim());
-          try { row.append(window.MathJax.tex2svg(tex,{display:true})); }
-          catch { row.textContent=line.trim(); }
+      for (const {row,line,name} of scope.rows) {
+        if (!name || !variables.has(name)) {
+          symbolic(row,line);
+          continue;
         }
-        section.append(row);
+        row.removeAttribute('aria-label');
+        // Only the validated identifier is markup. Values can contain user text.
+        row.innerHTML=notation(name);
+        row.append(' = '+variables.get(name));
       }
     }
-    const target = computed[0] ?? sliders[0];
-    for (const error of errors) {
-      const warning = document.createElement('p');
-      warning.className = 'render-warning';
-      warning.textContent = error;
-      target?.append(warning);
+    for (const error of diagnostics) {
+      const warning=document.createElement('p');
+      warning.className='render-warning';
+      warning.textContent=error;
+      sliders[0]?.append(warning);
     }
-    for (const { cfg, names, section } of plots) {
-      if (![...names].some(name => !Object.is(variables.get(name), previous.get(name)))) continue;
-      const svg = sanitiseSvg(renderPlotSvg(cfg, variables));
+    for (const plot of plots) {
+      const { cfg, names, section, viewport, scope }=plot;
+      const variables=scope?.variables ?? parameters;
+      if (plot.previous && ![...names].some(name => !Object.is(variables.get(name),plot.previous.get(name)))) continue;
+      plot.previous=variables;
+      if(inputs.has('x')) viewport.probe=variables.get('x');
+      const svg = sanitiseSvg(renderPlotSvg(cfg, variables, viewport));
       const node = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
       if (node.localName === 'svg') section.replaceChildren(document.importNode(node, true));
     }
-    previous = variables;
   }
-  let scheduled = false;
-  for (const { input } of inputs.values()) input.addEventListener('input', () => {
-    if (scheduled) return;
-    scheduled = true;
-    // WKWebView can suspend animation frames. Flush before the next event
-    // (including export) even if the preview is temporarily occluded.
-    queueMicrotask(() => {
-      scheduled = false;
-      if (input.isConnected) update();
+  function flush() {
+    if (pendingUpdates.delete(flush) && sliders[0]?.isConnected) update();
+  }
+  for (const { input, output } of inputs.values()) {
+    input.addEventListener('input', () => {
+      output.textContent = input.value;
+      if (pendingUpdates.has(flush)) return;
+      pendingUpdates.add(flush);
+      requestAnimationFrame(flush);
     });
-  });
-  if (inputs.size || definitions.size || diagnostics.length) update();
+    input.addEventListener('change', flush);
+  }
+  update();
 }
 
 function styleFigures(options) {
@@ -347,6 +391,11 @@ function styleFigures(options) {
 
 let current;
 root.addEventListener('click',event=>{
+  const request=event.target.closest('button.media-permission');
+  if (request && current && event.isTrusted) {
+    notify('link','markall-media:'+request.dataset.reference,current.payload.revision);
+    return;
+  }
   const link=event.target.closest('a');
   if (!link || !current || !event.isTrusted) return;
   const href=link.getAttribute('href') ?? '';
@@ -362,6 +411,7 @@ root.addEventListener('click',event=>{
   }
 });
 async function render(payload) {
+  pendingUpdates.clear();
   current = undefined;
   const {theme, revision, mode} = payload;
   const doc = prepare(payload);
@@ -400,7 +450,9 @@ async function render(payload) {
     for(const heading of root.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
       const i=Number(heading.tagName.slice(1))-1;
       levels[i]++; levels.fill(0,i+1);
-      heading.prepend(levels.slice(0,i+1).join('.')+' ');
+      if (!/^(?:\d+(?:\.\d+)*\.?\s|Part\s|Chapter\s)/i.test(heading.textContent)) {
+        heading.prepend(levels.slice(0,i+1).join('.')+' ');
+      }
     }
   }
   renderCharts();
@@ -440,10 +492,61 @@ async function render(payload) {
   notify('rendered', undefined, revision);
 }
 
+// Measure text lines and figures in the same layout that WebKit captures.
+function printLayout(ratio) {
+  flushUpdates();
+  const width = 720;
+  const height = Math.floor(width * ratio);
+  document.body.style.setProperty('--sheet-height', height+'px');
+  document.body.classList.add('printing');
+  const spans = [];
+  const record = rect => {
+    const top = Math.floor(rect.top + scrollY);
+    const bottom = Math.ceil(rect.bottom + scrollY);
+    if (bottom > top && bottom-top < height) spans.push([top,bottom]);
+  };
+  for (const node of root.querySelectorAll('svg,img,figure,.figure,tr,.math-display,h1,h2,h3,pre,section.plot')) {
+    record(node.getBoundingClientRect());
+  }
+  // Keep headings with at least the first line or figure that follows.
+  for (const heading of root.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+    const next = heading.nextElementSibling;
+    if (!next || next.hidden) continue;
+    const following = next.getBoundingClientRect();
+    record({top:heading.getBoundingClientRect().top, bottom:Math.min(following.bottom,following.top+24)});
+  }
+  const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  while (walker.nextNode()) {
+    const text = walker.currentNode;
+    if (!text.data.trim() || text.parentElement.closest('svg,style,script')) continue;
+    range.selectNodeContents(text);
+    for (const rect of range.getClientRects()) record(rect);
+  }
+  const end = Math.max(1,Math.ceil(root.getBoundingClientRect().bottom+scrollY));
+  const cuts = [0];
+  spans.sort((a,b)=>b[0]-a[0]);
+  while (cuts.at(-1)+height < end) {
+    const limit = cuts.at(-1)+height;
+    let cut = limit;
+    for (const [top,bottom] of spans) {
+      if (top < cut && bottom > cut && top > cuts.at(-1)) cut = top;
+    }
+    cuts.push(cut);
+  }
+  return [width,...cuts,end];
+}
+
 window.markall = {
+  printLayout,
+  finishPrint() { document.body.classList.remove('printing'); },
   eventList: () => current?.events.map(e=>[e.start,e.end,e.title].filter(Boolean).join(' · ')) ?? [],
   unpack,
-  exportFile: (format,workspace,dpi,mode) => exportFile(root,current,format,workspace,dpi,mode),
+  setTheme(theme) { document.body.dataset.theme = theme; },
+  exportFile(format,workspace,dpi,mode) {
+    flushUpdates();
+    return exportFile(root,current,format,workspace,dpi,mode);
+  },
   report: (format,mode) => {
     const target=({typ:'typst',tex:'latex',md:'md',mw:'mw',ma:'ma'})[format];
     if (!current || !target) return '';
@@ -456,7 +559,8 @@ window.markall = {
   },
   renderJSON(payload) {
     if (!payload || typeof payload.source !== 'string') throw new TypeError('Expected a string source.');
-    renderQueue = renderQueue.then(() => render(payload)).catch((error) => {
+    latest = payload;
+    renderQueue = renderQueue.then(() => latest === payload ? render(payload) : undefined).catch((error) => {
       console.error('[renderer]', error);
       const message = document.createElement('p');
       message.className = 'render-warning';

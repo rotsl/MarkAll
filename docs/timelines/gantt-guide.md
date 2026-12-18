@@ -53,12 +53,3 @@ A: Long task (10d)
 
 The scheduler computes the critical path and reports circular dependencies.
 The preview highlights critical tasks.
-
-## CLI
-
-```sh
-markall schedule plan.ma
-```
-
-The output is a CSV of task, start, finish, and duration, followed by the
-critical path and total project duration in working days.

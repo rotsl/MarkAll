@@ -18,8 +18,15 @@ export function localPath(raw: string): string | undefined {
   } catch { return; }
 }
 
+export function mediaReference(raw:string):string {
+  let value=raw.trim();
+  try { value=decodeURIComponent(value); } catch { /* Literal percent in a filename. */ }
+  const pairs:Record<string,string>={"'":"'","\"":"\"","‘":"’","“":"”","<":">"};
+  return value.length>=2 && pairs[value[0]!]===value.at(-1) ? value.slice(1,-1) : value;
+}
+
 export function mediaUrl(path: string, bytes: Uint8Array): string {
-  const kind = mime[path.split('.').pop()!.toLowerCase()];
+  const kind = mime[mediaReference(path).split('.').pop()!.toLowerCase()];
   if (!kind) throw new Error('Unsupported media: ' + path);
   if (kind === 'image/svg+xml') {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sanitiseSvg(new TextDecoder().decode(bytes)));
@@ -34,7 +41,13 @@ export function renderMedia(node: InlineNode, assets: Record<string,string> | un
   const path = assets && Object.hasOwn(assets,raw) ? raw : localPath(raw);
   const src = path && assets && Object.hasOwn(assets,path) ? assets[path] : undefined;
   const alt = esc(node.text ?? '');
-  if (!src) return '<span class="render-warning" role="img" aria-label="'+alt+'">Missing or blocked media: '+esc(raw)+'</span>';
+  if (!src) {
+    const target=mediaReference(raw);
+    if (/^(?:\/(?!\/)|file:\/\/\/)/.test(target)) {
+      return '<button type="button" class="media-permission" data-reference="'+esc(raw)+'">Choose file to preview: '+esc(target)+'</button>';
+    }
+    return '<span class="render-warning" role="img" aria-label="'+alt+'">Missing or blocked media: '+esc(raw)+'</span>';
+  }
   const attrs = node.attributes ?? '';
   const id = /(?:^|\s)#([\w:.-]+)/.exec(attrs)?.[1] ?? '';
   const width = /\bwidth=(\d{1,4}(?:%|px)?)/.exec(attrs)?.[1];

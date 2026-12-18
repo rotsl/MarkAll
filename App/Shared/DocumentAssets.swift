@@ -6,15 +6,28 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum DocumentAssets {
-    static func resolve(_ raw: String, beside document: URL?, workspace: URL?) -> URL? {
-        let reference = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let decoded = reference.removingPercentEncoding ?? reference
-        guard let root = (workspace ?? document?.deletingLastPathComponent())?.resolvingSymlinksInPath(),
-              !decoded.contains("\0"), !decoded.contains("\\") else { return nil }
+    static func reference(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let decoded = trimmed.removingPercentEncoding ?? trimmed
+        let pairs: [Character:Character] = ["'":"'", "\"":"\"", "‘":"’", "“":"”", "<":">"]
+        if decoded.count >= 2, let first=decoded.first, let close=pairs[first], decoded.last==close {
+            return String(decoded.dropFirst().dropLast())
+        }
+        return decoded
+    }
+
+    static func resolve(_ raw: String, beside document: URL?, workspace: URL?, permitted: Set<URL> = []) -> URL? {
+        let decoded = reference(raw)
+        let root = (workspace ?? document?.deletingLastPathComponent())?.resolvingSymlinksInPath()
+        guard !decoded.contains("\0"), !decoded.contains("\\") else { return nil }
         let absolute = decoded.hasPrefix("/") || decoded.hasPrefix("file:///")
-        if absolute && workspace == nil { return nil }
         if !absolute && decoded.contains(":") { return nil }
         let path = decoded.hasPrefix("file:///") ? String(decoded.dropFirst(7)) : decoded
+        if absolute {
+            let candidate = URL(fileURLWithPath:path).standardizedFileURL.resolvingSymlinksInPath()
+            if permitted.contains(candidate) { return candidate }
+        }
+        guard let root else { return nil }
         let bases = absolute ? [URL(fileURLWithPath: "/")] : [document?.deletingLastPathComponent(),root].compactMap { $0 }
         for base in bases {
             let candidate = absolute ? URL(fileURLWithPath:path) : base.appendingPathComponent(path)
@@ -30,7 +43,7 @@ enum DocumentAssets {
         return nil
     }
 
-    static func read(_ source: String, beside url: URL?, workspace: URL?) -> [String:String] {
+    static func read(_ source: String, beside url: URL?, workspace: URL?, permitted: Set<URL> = [], replacements: [String:URL] = [:]) -> [String:String] {
         var files = [String:String]()
         var remaining = 128 * 1024 * 1024
         var paths = source.matches(of: #/!\[[^\]\n]*\]\(([^)\n]+)\)/#).map { String($0.1) }
@@ -43,7 +56,8 @@ enum DocumentAssets {
         }
         for raw in paths {
             let path = raw
-            guard files[path] == nil, let file = resolve(raw, beside: url, workspace: workspace) else { continue }
+            let replacement = replacements[raw].flatMap { permitted.contains($0) ? $0 : nil }
+            guard files[path] == nil, let file = replacement ?? resolve(raw, beside: url, workspace: workspace, permitted: permitted) else { continue }
             let ext = file.pathExtension.lowercased()
             guard ["csl","bib","png","jpg","jpeg","webp","gif","svg","tif","tiff","pdf","m4a","mp3","wav","mp4","mov"].contains(ext),
                   let info = try? file.resourceValues(forKeys: [.isRegularFileKey,.fileSizeKey]),

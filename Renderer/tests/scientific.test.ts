@@ -142,9 +142,9 @@ test('SVG render skips error bars for non-finite values', () => {
     data: '0,1,0.5\nNA,3,0.5\n2,5,0.5',
     errorBars: '2',
   });
-  // Only the two finite rows contribute error bars (6 lines each row).
-  const lineCount = (svg.match(/<line /g) ?? []).length;
-  assert.ok(lineCount >= 6 && lineCount < 12, `expected 6 error-bar lines, got ${lineCount}`);
+  // Each of the two finite rows contributes one stem and two caps.
+  const lineCount = (svg.match(/<line class="error-bar"/g) ?? []).length;
+  assert.ok(lineCount === 6, `expected 6 error-bar lines, got ${lineCount}`);
 });
 
 // ---------- Plot config parsing ----------
@@ -173,4 +173,33 @@ test('invalid data and unsafe plot settings show diagnostics', () => {
   assert.match(renderPlotSvg({ type: 'scatter', data: '1,2\n3,4oops' }), /Invalid CSV/);
   assert.match(renderPlotSvg({ type: 'function', function: 'x', samples: 1000000000 }), /Invalid sample count/);
   assert.match(renderPlotSvg({ type: 'function', function: 'x', color: '#000" onload="bad' }), /Invalid plot color/);
+});
+
+test('publication graphics include calibrated axes and visible observations', () => {
+  const line = renderPlotSvg({type:'line',data:'0,5\n1,10',xlabel:'Time (s)',ylabel:'Mass (g)'});
+  assert.match(line,/Time \(s\)/);
+  assert.match(line,/Mass \(g\)/);
+  assert.match(line,/>10<\/text>/);
+  const fit = renderPlotSvg({type:'regression', data:'1,2\n2,4\n3,6'});
+  assert.equal((fit.match(/<circle /g)??[]).length,3);
+  assert.match(fit,/R² = 1/);
+  assert.match(renderPlotSvg({type:'correlation',data:'1,2\n1,3'}),/constant variable/);
+  assert.match(renderPlotSvg({type:'confusion-matrix',data:'1.5,2\n0,3'}),/counts/);
+});
+
+test('functions break at undefined samples and log errors cannot emit NaN coordinates',()=>{
+  const reciprocal = renderPlotSvg({type:'function',function:'1/x',domain:[-1,1],samples:10});
+  assert.match(reciprocal,/<path d="M[^"]+M/);
+  const invalid=renderPlotSvg({type:'scatter',data:'1,2,3\n2,3,1',errorBars:'2',logY:true});
+  assert.match(invalid,/Invalid error bar/);
+});
+
+test('Greek alphabets, plain scripts and literal code', () => {
+  const names='alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(' ');
+  const upper=names.map(name=>name[0].toUpperCase()+name.slice(1));
+  const html=renderHtml([...names,...upper.map(name=>'\\'+name)].join(' '));
+  for (const glyph of 'αβγδεζηθικλμνξοπρστυφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ') assert.ok(html.includes(glyph),glyph);
+  const prose=renderHtml('lambda_1 Iambda_1 \\epsilon_{12} e^x λ_i^2 x^{n+1} `lambda_1`');
+  for (const text of ['λ<sub>1</sub>','ε<sub>12</sub>','e<sup>x</sup>','λ<sub>i</sub><sup>2</sup>','x<sup>n+1</sup>','<code>lambda_1</code>']) assert.ok(prose.includes(text),text);
+  assert.equal(parsePlotBlock('function: \\lambda_1 * ε').function,'lambda_1 * epsilon');
 });

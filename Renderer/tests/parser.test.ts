@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, stringify } from '../dist/index.js';
+import { parse, stringify, renderHtml } from '../dist/index.js';
 
 test('parses front matter and detects format version', () => {
   const src = '---\nmarkall: 1.0\ntitle: Test\n---\n# Hello\n\nBody.';
@@ -182,4 +182,10 @@ test('source ranges cover the full block', () => {
   assert.equal(h.range.endLine, 1);
   const p = doc.blocks[1]!;
   assert.equal(p.range.startLine, 3);
+});
+
+test('numbered methods and references retain their text and formatting', () => {
+  const html = renderHtml('1. Measure the **period**\n2) Newton (1701)');
+  assert.match(html, /<li>Measure the <strong>period<\/strong><\/li>/);
+  assert.match(html, /<li>Newton \(1701\)<\/li>/);
 });

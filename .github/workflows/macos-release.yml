@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 0.1.0)'
+        description: 'Release version'
+        default: '0.2.0'
         required: true
         type: string
       prerelease:
@@ -43,6 +44,10 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v4
+      - name: Check release version
+        run: |
+          test "$MARKALL_VERSION" = "$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' App/project.yml)"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -80,6 +85,7 @@ jobs:
       - name: Verify application bundle metadata
         run: |
           APP_PATH="build/DerivedData/Build/Products/Release/MarkAll.app"
+          bash scripts/stage-examples.sh --verify "$APP_PATH/Contents/Resources/Renderer/Examples"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Contents/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Contents/Info.plist"

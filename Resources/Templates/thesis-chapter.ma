@@ -5,22 +5,44 @@ markall: 1.0
 title: {{title}}
 author: {{author}}
 date: {{date}}
+columns: 1
 ---
 
 # {{title}}
 
-{{author}}
+{{author}} · {{date}}
 
-{{date}}
+## 3.1 Research question
 
-## Introduction
+Can a straight line fill a missing hourly reading during a rapid change in temperature? This chapter compares two estimates on a short synthetic record. Section 3.4 explains why we keep a flag on every replacement.
 
-## Previous research
+## 3.2 Experimental design
 
-## Method
+We hid the 10:00 observation while retaining its neighbours. The baseline repeats the last observation. Linear interpolation uses the proportion of elapsed time between observations.
 
-## Findings
+$$
+\widehat{y}(t)=y_a+(y_b-y_a)\frac{t-a}{b-a}
+\tag{3.1}
+$$
 
-## Discussion
+The experiment uses the original 10:00 value only for scoring.
 
-## References
+## 3.3 Results
+
+**Table 3.1.** Held-out reading and surrounding observations.
+
+| Time | Temperature (°C) | Role |
+| --- | --- | --- |
+| 09:00 | 12 | Left endpoint |
+| 10:00 | 17 | Held out |
+| 11:00 | 18 | Right endpoint |
+
+Equation (3.1) gives 15 °C. Table 3.1 shows that the absolute error falls from 5 °C for the baseline to 2 °C for interpolation.
+
+## 3.4 Limits of the reconstruction
+
+The endpoints in [Section 3.3](#33-results) conceal the steep rise in the first hour. A line smooths out that event. For each imputed record we store the method, both endpoints and the original missing-value flag.
+
+## 3.5 Chapter summary
+
+The comparison in [Section 3.2](#32-experimental-design) favours interpolation for this one gap. Chapter 4 repeats the test on gaps of one, three and six hours across different seasons.

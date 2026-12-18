@@ -15,9 +15,42 @@ final class WorkspaceStore: ObservableObject {
     @Published var graph: WorkspaceGraph = WorkspaceGraph.empty
 
     @Published var indexError: String?
+    #if MARKALL_RUST
+    @Published private(set) var studioFiles: [URL] = []
+    @Published private(set) var studioLoading = false
+    private var catalogTask: Task<Void,Never>?
+
+    private func refreshCatalog(_ root:URL) {
+        catalogTask?.cancel()
+        catalogTask=Task { [weak self] in
+            do {
+                try await Task.sleep(for:.milliseconds(50))
+                let files=try await Task.detached(priority:.userInitiated) { try RustStudio.list(root) }.value
+                guard !Task.isCancelled else { return }
+                if self?.studioFiles != files { self?.studioFiles=files }
+                self?.studioLoading=false
+            } catch {
+                if !Task.isCancelled { self?.studioLoading=false; self?.indexError=error.localizedDescription }
+            }
+        }
+    }
+    #endif
     private var indexing: Task<Void,Never>?
     private var observer: WorkspaceObserver?
     private var scopedRoot: URL?
+    @Published private(set) var permittedFiles = Set<URL>()
+    private var scopedFiles: [URL] = []
+
+    func permitFiles(_ files: [URL]) {
+        for url in files where !WorkspaceFile.excluded(url) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            let file = url.standardizedFileURL.resolvingSymlinksInPath()
+            if (try? file.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile) == true,
+               permittedFiles.insert(file).inserted {
+                if scoped { scopedFiles.append(url) }
+            } else if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+    }
 
     init() {
         #if os(macOS)
@@ -31,12 +64,16 @@ final class WorkspaceStore: ObservableObject {
     }
 
     deinit {
+        for file in scopedFiles { file.stopAccessingSecurityScopedResource() }
         indexing?.cancel()
         if let observer { NSFileCoordinator.removeFilePresenter(observer) }
         scopedRoot?.stopAccessingSecurityScopedResource()
     }
 
     func open(_ url: URL) {
+        for file in scopedFiles { file.stopAccessingSecurityScopedResource() }
+        scopedFiles.removeAll()
+        permittedFiles.removeAll()
         if let observer { NSFileCoordinator.removeFilePresenter(observer) }
         scopedRoot?.stopAccessingSecurityScopedResource()
         scopedRoot = url.startAccessingSecurityScopedResource() ? url : nil
@@ -46,6 +83,10 @@ final class WorkspaceStore: ObservableObject {
         #endif
         documents = []
         graph = .empty
+        #if MARKALL_RUST
+        studioFiles=[]
+        studioLoading=true
+        #endif
         rootURL = url
         generation += 1
         reload()
@@ -54,6 +95,9 @@ final class WorkspaceStore: ObservableObject {
 
     func reload() {
         guard let rootURL else { return }
+        #if MARKALL_RUST
+        refreshCatalog(rootURL)
+        #endif
         indexing?.cancel()
         indexing = Task { [weak self] in
             do {
@@ -139,7 +183,7 @@ struct WorkspaceGraph {
             let nodes: [Node]
             let edges: [Edge]
         }
-        guard let url = Bundle.main.url(forResource: "workspace", withExtension: "js", subdirectory: "Renderer/dist"),
+        guard let url = EditorResources.directory?.appendingPathComponent("dist/workspace.js"),
               let context = JSContext() else { throw CocoaError(.fileNoSuchFile) }
         context.evaluateScript(try String(contentsOf: url,encoding:.utf8))
         let entries = docs.map { ["path":$0.relativePath,"absolutePath":$0.url.path,"source":$0.source] }
@@ -177,7 +221,7 @@ enum WorkspaceScanner {
             guard url.resolvingSymlinksInPath().path.hasPrefix(root.resolvingSymlinksInPath().path + "/"),
                   let data = try? Data(contentsOf: url),
                   let source = String(data: data, encoding: .utf8) else { continue }
-            let relative = url.path.replacingOccurrences(of: root.path + "/", with: "")
+            let relative = url.pathComponents.dropFirst(root.pathComponents.count).joined(separator: "/")
             let title = extractTitle(from: source) ?? url.deletingPathExtension().lastPathComponent
             out.append(WorkspaceDocument(id: url, url: url, relativePath: relative, title: title, source: source))
         }

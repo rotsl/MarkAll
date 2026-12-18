@@ -113,4 +113,4 @@ export { validate } from './validator.js';
 export type { ValidationResult } from './validator.js';
 export { RECOGNIZED_EXTENSIONS, isRecognizedExtension } from './types.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';

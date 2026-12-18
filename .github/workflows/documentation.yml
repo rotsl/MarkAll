@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'App/project.yml'
+      - 'Rust/Cargo.toml'
       - 'Examples/**'
       - 'scripts/stage-examples.sh'
       - 'scripts/stage-downloads.sh'
@@ -17,6 +19,8 @@ on:
   pull_request:
     paths:
       - 'docs/**'
+      - 'App/project.yml'
+      - 'Rust/Cargo.toml'
       - 'Examples/**'
       - 'scripts/stage-examples.sh'
       - 'scripts/stage-downloads.sh'
@@ -64,22 +68,44 @@ jobs:
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Build documentation
         run: zensical build --strict --clean
+      - name: Check release version and public pages
+        id: downloads
+        env:
+          REBUILD: ${{ github.event_name == 'workflow_run' || inputs.rebuild == true }}
+        run: |
+          version=$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' App/project.yml)
+          test "$version" = "$(awk -F'"' '/^version =/ {print $2; exit}' Rust/Cargo.toml)"
+          grep -Fq "Version $version" docs/index.md
+          grep -Fq "Downloads · $version" docs/javascripts/downloads.js
+          if grep -rEl --include='*.md' '/(Users|Volumes|private/tmp|Applications)/|~/Library/|local_dist/|cargo run --|git clone |xcodegen generate' docs; then
+            echo "Remove private paths or build instructions before publishing."
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit 0; fi
+          if [[ "$REBUILD" != true ]]; then
+            curl -fsS --retry 3 https://rotsl.automatorpi.uk/MarkAll/downloads/SHA256SUMS.txt -o "$RUNNER_TEMP/live-sums"
+            if grep -Fq "  markall-macos-$version.crate" "$RUNNER_TEMP/live-sums"; then
+              echo "refresh=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "refresh=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
-        if: github.event_name == 'workflow_run' || inputs.rebuild == true
+        if: steps.downloads.outputs.refresh == 'true'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: Renderer/package-lock.json
       - name: Build unsigned Apple distributions outside the site
-        if: github.event_name == 'workflow_run' || inputs.rebuild == true
+        if: steps.downloads.outputs.refresh == 'true'
         run: |
           brew install xcodegen
           bash scripts/package-local.sh
       - name: Stage and verify direct downloads
-        if: github.event_name == 'workflow_run' || inputs.rebuild == true
+        if: steps.downloads.outputs.refresh == 'true'
         run: bash scripts/stage-downloads.sh build/downloads
       - name: Reuse verified downloads from the live site
-        if: github.event_name != 'workflow_run' && inputs.rebuild != true
+        if: steps.downloads.outputs.refresh == 'false'
         run: bash scripts/reuse-downloads.sh build/downloads
       - uses: actions/upload-pages-artifact@v3
         with:

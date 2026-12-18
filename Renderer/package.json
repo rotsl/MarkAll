@@ -1,6 +1,6 @@
 {
   "name": "@markall/renderer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MarkAll shared rendering, parsing, graph, timeline, scheduling and science engine.",
   "license": "Apache-2.0",
   "author": "Rohan R",

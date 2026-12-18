@@ -4,11 +4,21 @@
 import SwiftUI
 import WebKit
 
+enum EditorResources {
+    #if MARKALL_RUST
+    static var initialURL: URL?
+    static var directory: URL?
+    #else
+    static var directory: URL? { Bundle.main.resourceURL?.appendingPathComponent("Renderer") }
+    #endif
+}
+
 @MainActor
 final class PreviewState: ObservableObject {
     weak var webView: WKWebView?
     @Published var ready = false
     @Published var link: String?
+    @Published var replacements: [String:URL] = [:]
 }
 
 /// A SwiftUI wrapper around a WKWebView that loads the bundled renderer
@@ -28,15 +38,16 @@ struct RendererView: View {
     @Binding var source: String
     let fileURL: URL?
     let workspaceURL: URL?
+    var permitted: Set<URL> = []
     let mode: String
     let theme: String
     @ObservedObject var previewState: PreviewState
 
     var body: some View {
         #if os(macOS)
-        RendererRepresentableNS(source: $source, fileURL: fileURL, workspaceURL: workspaceURL, mode: mode, theme: presentation, previewState: previewState)
+        RendererRepresentableNS(source: $source, fileURL: fileURL, workspaceURL: workspaceURL, permitted: permitted, mode: mode, theme: presentation, previewState: previewState)
         #else
-        RendererRepresentableUI(source: $source, fileURL: fileURL, workspaceURL: workspaceURL, mode: mode, theme: presentation, previewState: previewState)
+        RendererRepresentableUI(source: $source, fileURL: fileURL, workspaceURL: workspaceURL, permitted: permitted, mode: mode, theme: presentation, previewState: previewState)
         #endif
     }
 }
@@ -47,6 +58,7 @@ struct RendererRepresentableNS: NSViewRepresentable {
     @Binding var source: String
     let fileURL: URL?
     let workspaceURL: URL?
+    var permitted: Set<URL> = []
     let mode: String
     let theme: String
     @ObservedObject var previewState: PreviewState
@@ -67,7 +79,7 @@ struct RendererRepresentableNS: NSViewRepresentable {
             if binding.wrappedValue == original { binding.wrappedValue = replacement }
         }
         context.coordinator.onLink = { [weak previewState] path in previewState?.link = path }
-        context.coordinator.updateView(fileURL: fileURL, workspaceURL: workspaceURL, mode: mode)
+        context.coordinator.updateView(replacements: previewState.replacements, fileURL: fileURL, workspaceURL: workspaceURL, permitted: permitted, mode: mode)
         RendererBridge.shared.update(nsView, source: source, theme: theme, coordinator: context.coordinator)
     }
 
@@ -79,6 +91,7 @@ struct RendererRepresentableUI: UIViewRepresentable {
     @Binding var source: String
     let fileURL: URL?
     let workspaceURL: URL?
+    var permitted: Set<URL> = []
     let mode: String
     let theme: String
     @ObservedObject var previewState: PreviewState
@@ -99,7 +112,7 @@ struct RendererRepresentableUI: UIViewRepresentable {
             if binding.wrappedValue == original { binding.wrappedValue = replacement }
         }
         context.coordinator.onLink = { [weak previewState] path in previewState?.link = path }
-        context.coordinator.updateView(fileURL: fileURL, workspaceURL: workspaceURL, mode: mode)
+        context.coordinator.updateView(replacements: previewState.replacements, fileURL: fileURL, workspaceURL: workspaceURL, permitted: permitted, mode: mode)
         RendererBridge.shared.update(uiView, source: source, theme: theme, coordinator: context.coordinator)
     }
 
@@ -126,7 +139,7 @@ final class RendererBridge {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = coordinator
         coordinator.webView = webView
-        if let url = Bundle.main.url(forResource: "renderer", withExtension: "html", subdirectory: "Renderer") {
+        if let url = EditorResources.directory?.appendingPathComponent("renderer.html") {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
             print("[renderer] Bundled preview page is missing.")
@@ -148,11 +161,16 @@ final class RendererCoordinator: NSObject, WKNavigationDelegate, WKScriptMessage
     var onEdit: ((String, String) -> Void)?
     var onLink: ((String) -> Void)?
     private var workspaceURL: URL?
+    private var permitted = Set<URL>()
     private var fileURL: URL?
     private var mode = ""
     private var load: Task<Void, Never>?
 
-    func updateView(fileURL: URL?, workspaceURL: URL?, mode: String) {
+    private var replacements = [String:URL]()
+
+    func updateView(replacements: [String:URL], fileURL: URL?, workspaceURL: URL?, permitted: Set<URL>, mode: String) {
+        if replacements != self.replacements { pendingSource = nil; self.replacements = replacements }
+        if permitted != self.permitted { pendingSource = nil; self.permitted = permitted }
         if workspaceURL != self.workspaceURL || fileURL != self.fileURL || mode != self.mode { pendingSource = nil }
         self.workspaceURL = workspaceURL
         self.fileURL = fileURL
@@ -161,6 +179,7 @@ final class RendererCoordinator: NSObject, WKNavigationDelegate, WKScriptMessage
 
     private var pendingSource: String?
     private var pendingTheme = "graphite"
+    private var completedRevision = -1
     private var rendererIsReady = false
     private var revision = 0
     var onReady: ((Bool) -> Void)?
@@ -169,6 +188,14 @@ final class RendererCoordinator: NSObject, WKNavigationDelegate, WKScriptMessage
     func update(source: String, theme: String, webView: WKWebView) {
         self.webView = webView
         guard source != pendingSource || theme != pendingTheme else { return }
+        if source == pendingSource, completedRevision == revision,
+           theme.split(separator: "|").dropFirst().elementsEqual(pendingTheme.split(separator: "|").dropFirst()) {
+            pendingTheme = theme
+            webView.callAsyncJavaScript("window.markall.setTheme(theme)",
+                arguments: ["theme": String(theme.prefix { $0 != "|" })], in: nil, in: .page,
+                completionHandler: nil)
+            return
+        }
         pendingSource = source
         pendingTheme = theme
         revision += 1
@@ -180,11 +207,15 @@ final class RendererCoordinator: NSObject, WKNavigationDelegate, WKScriptMessage
     private func renderPendingSource() {
         guard rendererIsReady, let pendingSource, let webView else { return }
         load?.cancel()
-        load = Task { @MainActor [weak self, weak webView, fileURL, workspaceURL, revision] in
+        load = Task { @MainActor [weak self, weak webView, fileURL, workspaceURL, permitted, replacements, revision] in
+            #if MARKALL_RUST
+            if self?.completedRevision != -1 { try? await Task.sleep(for:.milliseconds(65)) }
+            #else
             try? await Task.sleep(for: .milliseconds(100))
+            #endif
             guard !Task.isCancelled else { return }
             let files = await Task.detached(priority: .userInitiated) {
-                DocumentAssets.read(pendingSource, beside: fileURL, workspace: workspaceURL)
+                DocumentAssets.read(pendingSource, beside: fileURL, workspace: workspaceURL, permitted: permitted, replacements: replacements)
             }.value
             guard !Task.isCancelled, let self, let webView, revision == self.revision else { return }
             self.send(pendingSource, files: files, webView: webView)
@@ -233,7 +264,7 @@ final class RendererCoordinator: NSObject, WKNavigationDelegate, WKScriptMessage
         case "rendered":
             guard let renderedRevision = body["revision"] as? Int else { return }
             Task { @MainActor in
-                if renderedRevision == revision { onReady?(true) }
+                if renderedRevision == revision { completedRevision = revision; onReady?(true) }
             }
         case "log", "error":
             if let msg = body["message"] as? String {

@@ -142,6 +142,14 @@ Unknown extension names are preserved verbatim and never dropped.
 
 ## Format versioning
 
-The `markall:` front matter field carries the format version. MarkAll 0.1.0
+The `markall:` front matter field carries the format version. MarkAll 0.2.0
 reads and writes `1.0`. When a future version introduces breaking syntax, it
 will bump the major version and continue to read older documents.
+
+## Scientific notation in prose
+
+Write `lambda_1` for λ₁, `e^x` for eˣ and `H_2O` for H₂O. Put source in backticks to preserve the spelling. See [scientific mathematics](../science/mathematics.md) for the full notation.
+
+## Editor suggestions
+
+Type `type: r` in a plot for ROC, regression and residual plots. Type `csl: n` in front matter for Nature. See the [syntax glossary](syntax-glossary.md) for more options.

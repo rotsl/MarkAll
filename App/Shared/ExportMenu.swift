@@ -21,7 +21,7 @@ extension FocusedValues {
 }
 
 private struct OutputFile: FileDocument {
-    static var readableContentTypes: [UTType] { [.data] }
+    static var readableContentTypes: [UTType] { [.data, .png, .svg, .pdf] }
     let data: Data
     init(_ data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws {
@@ -100,7 +100,8 @@ struct ExportMenu: View {
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) {
             extractPackage($0)
         }
-        .fileExporter(isPresented: $presenting, document: output, contentType: .data,
+        .fileExporter(isPresented: $presenting, document: output,
+                      contentType: ["png": UTType.png, "svg": .svg, "pdf": .pdf][suffix] ?? .data,
                       defaultFilename: name + "." + suffix) { result in
             if case .failure(let error) = result { failure = error.localizedDescription }
             output = nil
@@ -172,7 +173,7 @@ struct ExportMenu: View {
         }
     }
 
-    private func paginate(_ data: Data) throws -> Data {
+    private var paperSize: CGSize {
         let size: CGSize
         switch paper {
         case "Letter": size = CGSize(width:612,height:792)
@@ -180,7 +181,11 @@ struct ExportMenu: View {
         case "Tabloid": size = CGSize(width:792,height:1224)
         default: size = CGSize(width:595.28,height:841.89)
         }
-        var sheet = CGRect(origin:.zero,size:landscape ? CGSize(width:size.height,height:size.width) : size)
+        return landscape ? CGSize(width:size.height,height:size.width) : size
+    }
+
+    private func paginate(_ data: Data, cuts: [CGFloat]) throws -> Data {
+        var sheet = CGRect(origin:.zero,size:paperSize)
         let area = sheet.insetBy(dx:margin,dy:margin)
         let output = NSMutableData()
         guard let provider = CGDataProvider(data:data as CFData),
@@ -190,12 +195,13 @@ struct ExportMenu: View {
         let bounds = page.getBoxRect(.mediaBox)
         guard bounds.width > 0, area.height > 0 else { throw CocoaError(.fileWriteUnknown) }
         let scale = area.width / bounds.width
-        let count = max(1,Int(ceil(bounds.height*scale/area.height)))
+        let count = cuts.count - 1
         for index in 0..<count {
             pdf.beginPDFPage(nil)
             pdf.saveGState()
-            pdf.clip(to:area)
-            pdf.translateBy(x:area.minX, y:area.maxY-bounds.height*scale+CGFloat(index)*area.height)
+            let height = (cuts[index+1]-cuts[index])*scale
+            pdf.clip(to:CGRect(x:area.minX,y:area.maxY-height,width:area.width,height:height))
+            pdf.translateBy(x:area.minX, y:area.maxY-bounds.height*scale+cuts[index]*scale)
             pdf.scaleBy(x:scale,y:scale)
             pdf.drawPDFPage(page)
             pdf.restoreGState()
@@ -219,13 +225,16 @@ struct ExportMenu: View {
             do {
                 let data: Data
                 if format == "pdf" {
-                    let bounds = try await web.evaluateJavaScript("[document.documentElement.scrollWidth,document.documentElement.scrollHeight]")
+                    let ratio = (paperSize.height - 2*margin)/(paperSize.width - 2*margin)
+                    defer { web.evaluateJavaScript("window.markall.finishPrint()", completionHandler:nil) }
+                    let layout = try await web.callAsyncJavaScript("return window.markall.printLayout(ratio)",
+                        arguments:["ratio":ratio], in:nil, contentWorld:.page)
+                    guard let values = layout as? [NSNumber], values.count >= 3,
+                          let last = values.last else { throw CocoaError(.fileWriteUnknown) }
                     let config = WKPDFConfiguration()
-                    if let size = bounds as? [NSNumber], size.count == 2 {
-                        config.rect = CGRect(x: 0, y: 0, width: size[0].doubleValue, height: size[1].doubleValue)
-                    }
+                    config.rect = CGRect(x:0,y:0,width:values[0].doubleValue,height:last.doubleValue)
                     let snapshot = try await web.pdf(configuration: config)
-                    data = try paginate(snapshot)
+                    data = try paginate(snapshot, cuts:values.dropFirst().map { CGFloat($0.doubleValue) })
                 } else {
                     report = try await web.callAsyncJavaScript("return window.markall.report(format,mode)",
                         arguments:["format":format,"mode":conversionMode],in:nil,contentWorld:.page) as? String ?? ""

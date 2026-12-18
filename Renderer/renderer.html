@@ -29,9 +29,19 @@ SPDX-License-Identifier: Apache-2.0
   .callout { border-left: 3px solid #638dd1; padding: .5rem 1rem; }
   .math-display { margin: 1.5rem 0; overflow-x: auto; text-align: center; }
   mjx-container svg, svg { max-width: 100%; height: auto; }
+  section.plot > svg { display:block; width:100%; margin:1rem auto; font-variant-numeric:tabular-nums }
+  section.plot svg svg { max-width:none; height:280px }
+  @media (max-width:540px) {
+    section.plot { overflow-x:auto }
+    section.plot > svg { min-width:0 }
+    .variable-slider { min-height:44px; grid-template-columns:minmax(3em, auto) minmax(0, 1fr) 3em }
+    .variable-slider input { min-width:0; width:100%; min-height:44px }
+    body.printing section.plot > svg { min-width:0 }
+  }
   .schedule-chart { display: block; width: 100%; overflow: visible; }
   .chart-date, .chart-label { fill: currentColor; font: 12px -apple-system, system-ui, sans-serif; }
   .chart-legend { color: GrayText; font-size: .8rem; }
+  .media-permission { color:inherit; background:transparent; border:1px dashed currentColor; border-radius:8px; padding:.75em; max-width:100%; overflow-wrap:anywhere; cursor:pointer }
   .render-warning { color: #b83245; white-space: pre-wrap; }
   .variable-slider { display: grid; grid-template-columns: minmax(5em, auto) 1fr 4em; gap: .75rem; align-items: center; margin: .75rem 0; }
   section.computed { padding: .75rem; background: color-mix(in srgb, CanvasText 6%, Canvas); border-radius: 8px; }
@@ -46,6 +56,13 @@ SPDX-License-Identifier: Apache-2.0
   .caption { display:block; font-size:.9em }
   .calendar td { vertical-align:top; width:14.28%; height:5em }
   .calendar time { display:block; font-weight:bold }
+  body.printing { width:720px; color-scheme:light; background:white; color:#161616; font-size:16px !important }
+  body.printing #root { margin:0; padding:0; display:flow-root }
+  body.printing :is(button,nav,input[type=range]) { display:none }
+  body.printing :is(img,svg) { max-height:calc(var(--sheet-height) - 32px); object-fit:contain }
+  body.printing pre { white-space:pre-wrap; overflow-wrap:anywhere }
+  body.printing section.plot svg text { fill:#161616 }
+  body.printing section.plot svg rect[fill="none"] { stroke:#161616 }
   @media print { button, input[type=range], nav { display:none } figure, .figure, svg, tr { break-inside:avoid } }
 </style>
 <script defer src="mathjax-config.js"></script>

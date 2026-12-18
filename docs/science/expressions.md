@@ -20,8 +20,9 @@ N = N0 * exp(-lambda * t)
 ```
 ````
 
-Reference `N` elsewhere in the document. When the user changes `t` with a
-slider, every dependent variable recalculates.
+Use `N` in another equation within this block or in a plot below it. Moving the `t` slider recalculates the result. A new `computed` block starts with its own definitions.
+
+The evaluator treats `lambda_1`, `\lambda_1` and `λ_1` as the same name. Write `e^x` for an exponential and `x^{n+1}` for a grouped power. Standalone symbols such as `\epsilon` display without an assignment.
 
 ## Operators and functions
 

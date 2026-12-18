@@ -7,17 +7,11 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Is MarkAll free?
 
-Yes. MarkAll is open-source under the Apache License 2.0. You can use,
-modify, and redistribute it freely. Pre-built binaries are unsigned and
-served directly from this site; sign them with your own Apple Developer
-credentials before installing.
+Yes. The Apache License 2.0 lets you use, modify and redistribute MarkAll. See the [installation guide](installation/index.md) for downloads and signing requirements.
 
 ## Does MarkAll need an internet connection?
 
-No. MarkAll runs entirely offline. All runtime resources are bundled
-locally. The only network activity is during development (downloading build
-dependencies) and during optional external tool integration you explicitly
-invoke.
+No. Editing, preview and export work offline. Opening a website or running a shortcut that uses an online service may need a connection.
 
 ## Does MarkAll sync my documents to the cloud?
 
@@ -33,15 +27,11 @@ produce small diffs.
 
 ## Can I open my existing Markdown files?
 
-Yes. Every CommonMark Markdown document is valid MarkAll input. Opening a
-`.md` file does not change its extension or format. Use `markall convert
-doc.md --to ma` to add MarkAll front matter.
+Yes. Opening a `.md` file leaves it in Markdown format. Choose **Export → MarkAll (.ma, native)** to save a MarkAll copy.
 
 ## Can I open my Markwhen files?
 
-Yes. MarkAll implements a Markwhen-compatible parser. Opening a `.mw` file
-does not change its extension or format. Use `markall convert schedule.mw
---to ma` to embed the source in a `.ma` document.
+Yes. Open the `.mw` file directly. Export a native copy to embed the timeline in a MarkAll document.
 
 ## Does MarkAll execute code blocks?
 

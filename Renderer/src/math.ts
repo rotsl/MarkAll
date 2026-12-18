@@ -37,15 +37,24 @@ export interface EvalResult {
   errors: string[];
 }
 
+// Cache only syntax. Each sample still evaluates against its own variable scope.
+const expressions = new Map<string, Node>();
+
 /** Evaluate an expression string against a context. */
 export function evaluate(expr: string, ctx: ExprContext): EvalResult {
   const errors: string[] = [];
   const referenced = new Set<string>();
-  const parser = new Parser(expr);
-  let ast: Node;
+  let ast = expressions.get(expr);
   try {
-    ast = parser.parseExpression();
-    parser.expectEnd();
+    if (!ast) {
+      const parser = new Parser(expr);
+      ast = parser.parseExpression();
+      parser.expectEnd();
+      if (expr.length <= 2048) {
+        if (expressions.size >= 128) expressions.clear();
+        expressions.set(expr, ast);
+      }
+    }
   } catch (err) {
     errors.push((err as Error).message);
     return { value: NaN, referenced, errors };
@@ -297,7 +306,7 @@ function evalNode(
       return node.value;
     case 'var': {
       referenced.add(node.name);
-      if (node.name in BUILTIN_CONSTANTS) return BUILTIN_CONSTANTS[node.name]!;
+      if (!ctx.variables.has(node.name) && Object.hasOwn(BUILTIN_CONSTANTS,node.name)) return BUILTIN_CONSTANTS[node.name]!;
       const v = ctx.variables.get(node.name);
       if (v === undefined) {
         errors.push(`Undefined variable: ${node.name}`);

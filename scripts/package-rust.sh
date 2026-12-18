@@ -23,6 +23,7 @@ cp "$CARGO_TARGET_DIR/release/markall-macos" "$app/Contents/MacOS/"
 cp "$CARGO_TARGET_DIR/package/$name.crate" "$stage/"
 cp Rust/{LICENSE,NOTICE,README.md} "$res/"
 "$app/Contents/MacOS/markall-macos" --examples "$res/Examples"
+bash scripts/stage-examples.sh --verify "$res/Examples"
 cp App/macOS/Assets.xcassets/AppIcon.appiconset/*.png "$stage/AppIcon.iconset/"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$res/AppIcon.icns"
 .venv/bin/python -B - "$stage" "$version" <<'PYMETA'
@@ -32,11 +33,15 @@ stage=Path(sys.argv[1])
 contents=stage/"MarkAll Rust.app/Contents"
 meta=dict(CFBundleName="MarkAll Rust",CFBundleExecutable="markall-macos",
           CFBundleIdentifier="com.rotsl.markall.rust",CFBundleIconFile="AppIcon",
-          CFBundleShortVersionString=sys.argv[2],CFBundleVersion="1",
+          CFBundleShortVersionString=sys.argv[2],CFBundleVersion="2",
           CFBundlePackageType="APPL",NSHighResolutionCapable=True,
           LSMinimumSystemVersion="14.0",NSPrincipalClass="NSApplication",
           CFBundleDocumentTypes=[dict(CFBundleTypeName="MarkAll text",CFBundleTypeRole="Editor",
             LSHandlerRank="Alternate",CFBundleTypeExtensions=["ma","md","mw","markdown","txt"])])
+document_types=plistlib.loads(Path("App/macOS/Info.plist").read_bytes())
+for key in ("CFBundleDocumentTypes","UTExportedTypeDeclarations","UTImportedTypeDeclarations"):
+    if key in document_types:
+        meta[key]=document_types[key]
 (contents/"Info.plist").write_bytes(plistlib.dumps(meta))
 licenses=contents/"Resources/licenses"
 notices=[]

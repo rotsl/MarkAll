@@ -12,10 +12,11 @@ use std::{
 };
 
 unsafe extern "C" {
+    fn markall_editor(directory: *const c_char, path: *const c_char);
     fn ma_start(path: *const c_char, smoke: bool) -> i32;
 }
 
-fn catalog(root: &Path, dir: &Path, files: &mut Vec<String>) {
+fn catalog(root: &Path, dir: &Path, files: &mut Vec<String>, all: bool) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -30,16 +31,21 @@ fn catalog(root: &Path, dir: &Path, files: &mut Vec<String>) {
                 item.file_name().to_str(),
                 Some("node_modules" | "target" | "build" | "local_dist")
             ) {
-                catalog(root, &path, files);
+                catalog(root, &path, files, all);
             }
-        } else if kind.is_file()
-            && path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
-                matches!(
-                    s.to_ascii_lowercase().as_str(),
-                    "ma" | "md" | "markdown" | "mw" | "txt"
-                )
-            })
-        {
+        } else if kind.is_file() {
+            let ext = path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if matches!(
+                ext.as_str(),
+                "doc" | "docx" | "docm" | "dotx" | "dotm" | "rtfdoc"
+            ) || (!all && !matches!(ext.as_str(), "ma" | "md" | "markdown" | "mw" | "txt"))
+            {
+                continue;
+            }
             if let Some(p) = path.strip_prefix(root).ok().and_then(|p| p.to_str()) {
                 files.push(p.to_owned());
             }
@@ -52,6 +58,7 @@ const EXAMPLES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/examples.
 fn copy_examples(directory: &Path) -> std::io::Result<()> {
     fs::create_dir(directory)?;
     fs::create_dir(directory.join("assets"))?;
+    fs::create_dir(directory.join("Templates"))?;
     for (name, bytes) in EXAMPLES {
         fs::write(directory.join(name), bytes)?;
     }
@@ -67,7 +74,12 @@ fn handle(request: Value) -> Value {
     }
     if let Some(dir) = request["folder"].as_str() {
         let mut files = Vec::new();
-        catalog(Path::new(dir), Path::new(dir), &mut files);
+        catalog(
+            Path::new(dir),
+            Path::new(dir),
+            &mut files,
+            request["all"] == true,
+        );
         files.sort_unstable_by_key(|s| s.to_lowercase());
         return json!(files);
     }
@@ -103,6 +115,37 @@ unsafe extern "C" fn ma_free(raw: *mut c_char) {
     }
 }
 
+const EDITOR: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/editor.rs"));
+
+fn editor(path: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    let directory = std::env::temp_dir().join(format!(
+        "markall-editor-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::DirBuilder::new().mode(0o700).create(&directory)?;
+    let launch = || -> std::io::Result<()> {
+        for (name, bytes) in EDITOR {
+            let dest = directory.join(name);
+            fs::create_dir_all(dest.parent().unwrap())?;
+            fs::write(dest, bytes)?;
+        }
+        copy_examples(&directory.join("Examples"))?;
+        let root = CString::new(directory.as_os_str().as_encoded_bytes())?;
+        let file = CString::new(path)?;
+        // Both strings remain alive throughout the synchronous SwiftUI event loop.
+        unsafe { markall_editor(root.as_ptr(), file.as_ptr()) };
+        Ok(())
+    };
+    let result = launch();
+    let _ = fs::remove_dir_all(directory);
+    result
+}
+
 fn main() -> ExitCode {
     let arg = std::env::args().nth(1).unwrap_or_default();
     match arg.as_str() {
@@ -130,10 +173,21 @@ fn main() -> ExitCode {
                 }
             }
         }
-        _ => {
+        "--lightweight" | "--smoke-test" => {
             let smoke = arg == "--smoke-test";
-            let path = CString::new(if smoke { String::new() } else { arg }).unwrap();
+            let path = CString::new(if smoke {
+                String::new()
+            } else {
+                std::env::args().nth(2).unwrap_or_default()
+            })
+            .unwrap();
             return ExitCode::from(unsafe { ma_start(path.as_ptr(), smoke) } as u8);
+        }
+        _ => {
+            if let Err(error) = editor(&arg) {
+                eprintln!("Cannot launch the editor: {error}");
+                return ExitCode::FAILURE;
+            }
         }
     }
     ExitCode::SUCCESS
@@ -163,7 +217,13 @@ mod tests {
         fs::write(dir.join("report.ma"), "draft").unwrap();
         fs::write(dir.join(".private.ma"), "hidden").unwrap();
         std::os::unix::fs::symlink(&dir, dir.join("cycle")).unwrap();
+        fs::write(dir.join("data.csv"), "a,b").unwrap();
+        fs::write(dir.join("draft.docx"), "").unwrap();
         let result = handle(json!({"folder":dir}));
+        assert_eq!(
+            handle(json!({"folder":dir,"all":true})),
+            json!(["data.csv", "report.ma"])
+        );
         fs::remove_dir_all(dir).unwrap();
         assert_eq!(result, json!(["report.ma"]));
     }
